@@ -19,6 +19,10 @@ npm.cmd test --prefix app -- --maxWorkers=1
 
 The npm suite builds the client first. Run disk-intensive suites separately when comparing latency. The Python command explicitly excludes two external-corpus tests. It still checks generated inputs, conversion behavior, source export and release tooling.
 
+## GitHub checks
+
+[Public fixture checks](../.github/workflows/ci.yml) runs on pull requests and pushes to main. It builds through pretest and excludes only the two external cases below. [Windows package smoke test](../.github/workflows/windows.yml) is manual. It builds the app, then checks first launch, library creation and restart. Neither workflow publishes artifacts. Interactive desktop and external corpus checks remain separate.
+
 ## Optional corpus tests
 
 The full Python suite expects two exact, locally authorized DOCX samples under `resources/` and six PDFs under `resources/v1g/`. The DOCX cases are identified by their hashes in [the contract tests](../app/converter/docx_contract_cases.py). See the [PDF manifest](../prototype/v1g/corpus_manifest.json). The private DOCX inputs are not distributed. Without them, use the repository-fixture command above. Do not upload replacements to a pull request.

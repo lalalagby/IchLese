@@ -1,0 +1,33 @@
+name: Public fixture checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14'
+      - run: python -m venv il_env
+      - run: .\il_env\Scripts\python.exe -m pip install -r app/converter/requirements.txt
+      - run: npm.cmd ci --prefix app
+      - run: npm.cmd run check --prefix app
+      - run: npm.cmd test --prefix app -- --maxWorkers=1
+      - name: Converter and tooling without the two external corpus cases
+        run: >-
+          .\il_env\Scripts\python.exe -m pytest app/converter app/scripts -q
+          --deselect=app/converter/test_docx_regression.py::test_real_docx_structure_order_and_repeated_conversion_are_stable
+          --deselect=app/converter/test_converter.py::test_six_fixed_real_pdf_books_use_their_supported_reading_mode

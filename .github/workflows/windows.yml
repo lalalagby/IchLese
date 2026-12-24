@@ -1,0 +1,26 @@
+name: Windows package smoke test
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14'
+      - run: python -m venv il_env
+      - run: .\il_env\Scripts\python.exe -m pip install -r app/converter/requirements.txt
+      - run: npm.cmd ci --prefix app
+      - run: npm.cmd run package --prefix app
+      - run: node app/scripts/verify-first-library.mjs
