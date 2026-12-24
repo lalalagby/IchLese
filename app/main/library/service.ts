@@ -25,7 +25,7 @@ export class LibraryService {
   private directory = '';
   private startupLocationSaved = false;
   private pointer: ActivePointer;
-  constructor(profile: string) { this.pointer = new ActivePointer(profile); }
+  constructor(profile: string, private readonly applicationVersion = 'development') { this.pointer = new ActivePointer(profile); }
   current(): Ready {
     if (!this.store) throw new LibraryError('no-library');
     return { kind: 'ready', session: this.session, directory: this.directory, startupLocationSaved: this.startupLocationSaved, ...this.store.read() };
@@ -233,7 +233,7 @@ export class LibraryService {
   private async runBackup(file:string,operationId:string):Promise<TransferResult>{
     const store=this.store!,sourceRoot=this.directory,control=this.transferControl(operationId),stage=path.join(sourceRoot,'.pending',operationId);makeDirectories(stage);
     const source=await digestFile(path.join(sourceRoot,'library.sqlite'),control);await availableSpace(sourceRoot,source.bytes);const snapshot=path.join(stage,'library.sqlite');await store.backupTo(snapshot,control.check);
-    const files:TransferFile[]=[{...await digestFile(snapshot,control),path:'library.sqlite'}];const manifest:BackupManifest={backupFormatVersion:1,backupId:operationId,applicationVersion:'0.1.0',databaseFormatVersion:currentFormat,sourceLibraryId:store.libraryId,revision:store.read().revision,createdAt:new Date().toISOString(),files};let metadataBytes=manifestBytes(manifest).length;
+    const files:TransferFile[]=[{...await digestFile(snapshot,control),path:'library.sqlite'}];const manifest:BackupManifest={backupFormatVersion:1,backupId:operationId,applicationVersion:this.applicationVersion,databaseFormatVersion:currentFormat,sourceLibraryId:store.libraryId,revision:store.read().revision,createdAt:new Date().toISOString(),files};let metadataBytes=manifestBytes(manifest).length;
     const proofs=new Map<string,VerifiedResource>();
     const coverPaths=store.coverPaths();
     for await(const relative of resourceFiles(sourceRoot,coverPaths)){control.check();const item={...await digestFile(path.join(sourceRoot,relative),control,proof=>proofs.set(relative,proof)),path:relative};if(relative.startsWith('resources/covers/')&&path.parse(relative).name!==item.sha256)throw new LibraryError('corrupt');files.push(item);metadataBytes+=Buffer.byteLength(JSON.stringify(item))+1;if(files.length>manifestFileLimit||metadataBytes>manifestByteLimit)throw new LibraryError('backup-metadata-budget');}

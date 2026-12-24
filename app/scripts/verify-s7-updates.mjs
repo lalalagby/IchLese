@@ -36,16 +36,20 @@ try {
  report.checks.push('nonlinear PDF refused before confirmation, zero books');
 
  // Observe only this isolated main process. The first click uses its real network boundary.
- await app.evaluate(({shell}) => {
+ const version = await app.evaluate(({app})=>app.getVersion());
+ const beta = version.includes('-beta.');
+ await app.evaluate(({shell}, beta) => {
   const request=globalThis.fetch;
   globalThis.updateProbe={calls:[],opens:[],fixture:false};
   globalThis.fetch=async(url,options)=>{
    const probe=globalThis.updateProbe;
    probe.calls.push(String(url));
-   return probe.fixture?Response.json({tag_name:'v0.2.0'}):request(url,options);
+   if(!probe.fixture)return request(url,options);
+   const stable={tag_name:'v0.2.0',published_at:'2026-01-01T00:00:00Z',draft:false,prerelease:false};
+   return Response.json(beta?[stable]:stable);
   };
   shell.openExternal=async url=>{globalThis.updateProbe.opens.push(url);};
- });
+ },beta);
  await page.getByRole('button',{name:'设置资料库位置'}).click();
  const section=page.locator('section').filter({has:page.getByRole('heading',{name:'应用更新'})}).last();
  const button=section.getByRole('button',{name:'检查更新'});
@@ -62,11 +66,12 @@ try {
  await button.focus(); await page.keyboard.press('Space');
  await section.getByRole('status').filter({hasText:'最新公开版本 v0.2.0'}).waitFor();
  report.fixtureStatus=await section.getByRole('status').innerText();
+ assert.equal(report.fixtureStatus,'当前版本 '+version+'，最新公开版本 v0.2.0。');
  await page.keyboard.press('Tab');
  assert.equal(await open.evaluate(el=>el===document.activeElement),true);
  await page.keyboard.press('Enter');
  const probe=await app.evaluate(()=>globalThis.updateProbe);
- assert.deepEqual(probe.calls,Array(2).fill('https://api.github.com/repos/lalalagby/IchLese/releases/latest'));
+ assert.deepEqual(probe.calls,Array(2).fill('https://api.github.com/repos/lalalagby/IchLese/releases'+(beta?'?per_page=100':'/latest')));
  assert.deepEqual(probe.opens,['https://github.com/lalalagby/IchLese/releases']);
  report.probe=probe;
  report.checks.push('real manual query and separately simulated release success, keyboard focus and fixed external-open target');

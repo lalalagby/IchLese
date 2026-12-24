@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The Windows preview channel checks published releases, including prereleases. Stable builds check only the latest stable release. Backup manifests record the running app version.
+
 - Import EPUB, DOCX and supported PDF documents into a local Windows library after preview.
 - Read in scrolling or paged mode, save positions and bookmarks, and return from annotations to their sources.
 - Organize notes in linked pages and search across the library.

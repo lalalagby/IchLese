@@ -59,7 +59,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (window) { if (window.isMinimized()) window.restore(); window.show(); window.focus(); } });
   app.whenReady().then(async () => {
-    worker = new Worker(new URL('./library/worker.js', import.meta.url), { workerData: { profile: app.getPath('userData') } });
+    worker = new Worker(new URL('./library/worker.js', import.meta.url), { workerData: { profile: app.getPath('userData'), version: app.getVersion() } });
     worker.on('message', ({ id, result }) => { pending.get(id)?.(result); pending.delete(id); });
     const failed = () => {
       alive = false;

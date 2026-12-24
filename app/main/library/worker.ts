@@ -1,7 +1,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { LibraryService } from './service.js';
 import { errorCode, LibraryError } from './errors.js';
-const service = new LibraryService(workerData.profile);
+const service = new LibraryService(workerData.profile, workerData.version);
 let queue = Promise.resolve();
 let thumbnailQueue=Promise.resolve();
 type SearchMessage={id:number;command:string;args:unknown[]};

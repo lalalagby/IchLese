@@ -111,8 +111,8 @@ async function backupFixture(historicalFormat?:5|6|7){
   try{if(historicalFormat===5)historical.exec('DROP TABLE book_presentation; PRAGMA user_version=5');await historical.backup(path.join(base,'legacy.sqlite'));}finally{historical.close();}
   await LibraryStore.upgrade(f.root);
  }
- mkdirSync(profile);const service=new LibraryService(profile),ready=await service.activate(f.root,'open'),file=path.join(base,'完整备份.zip'),choice=await service.chooseTransfer('backup',{file}),id=randomUUID(),source={session:ready.session,revision:ready.revision},baseline=rows(f.root),hashes=await resourceHashes(f.root),pointer=readFileSync(path.join(profile,'active-library.json'),'utf8');
- await service.startTransfer(id,choice.selectionId,source);expect(await finished(service,id)).toMatchObject({phase:'succeeded',result:{kind:'backup',backupId:id,locationLabel:file}});const {manifest}=await checkZip(file,control);return {f,base,profile,service,ready,file,id,manifest,source,baseline,hashes,pointer,pageId,noteId};
+ mkdirSync(profile);const service=new LibraryService(profile,'0.1.0-beta.1'),ready=await service.activate(f.root,'open'),file=path.join(base,'完整备份.zip'),choice=await service.chooseTransfer('backup',{file}),id=randomUUID(),source={session:ready.session,revision:ready.revision},baseline=rows(f.root),hashes=await resourceHashes(f.root),pointer=readFileSync(path.join(profile,'active-library.json'),'utf8');
+ await service.startTransfer(id,choice.selectionId,source);expect(await finished(service,id)).toMatchObject({phase:'succeeded',result:{kind:'backup',backupId:id,locationLabel:file}});const {manifest}=await checkZip(file,control);expect(manifest.applicationVersion).toBe('0.1.0-beta.1');return {f,base,profile,service,ready,file,id,manifest,source,baseline,hashes,pointer,pageId,noteId};
 }
 test('format 8 backup restores a removed book and retains an independent page image after purge',async()=>{
  const f=await backupFixture(),{service,ready}=f,id=f.f.bookId;
