@@ -1,0 +1,6 @@
+services:
+  verify:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    network_mode: none

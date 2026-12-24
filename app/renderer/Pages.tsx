@@ -1,0 +1,72 @@
+import React,{useEffect,useRef,useState} from 'react';
+import type {Ready} from '../shared/bridge.js';
+import type {Block,PageSummary} from '../shared/pages.js';
+import {PlusIcon as Plus} from '@phosphor-icons/react/dist/csr/Plus';
+import {MagnifyingGlassIcon as MagnifyingGlass} from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
+import {FileTextIcon as FileText} from '@phosphor-icons/react/dist/csr/FileText';
+import {TableIcon as Table} from '@phosphor-icons/react/dist/csr/Table';
+import {ImageSquareIcon as ImageSquare} from '@phosphor-icons/react/dist/csr/ImageSquare';
+import {TreeStructureIcon as TreeStructure} from '@phosphor-icons/react/dist/csr/TreeStructure';
+import {ArrowCounterClockwiseIcon as ArrowCounterClockwise} from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
+import {CheckCircleIcon as CheckCircle} from '@phosphor-icons/react/dist/csr/CheckCircle';
+import {WarningCircleIcon as WarningCircle} from '@phosphor-icons/react/dist/csr/WarningCircle';
+import {PageFieldDrafts,usePlainField} from './use-plain-field.js';
+import {pagePreviewCache} from './page-preview.js';
+import {PageSession} from './page-save.js';
+import {AddMenu,EditableBlock,TextField,focusEdit} from './PageBlocks.js';
+import {editBlocks,findBlock,makeBlock,mapNodes,moveBlock,reparent} from './page-blocks.js';
+import {usePagePrefix} from './use-page-prefix.js';
+export const titleLabel=(title:string)=>/^\p{White_Space}*$/u.test(title)?'未命名页面':title;
+function PageImage({session,resourceId,active,alt}:{session:PageSession;resourceId:string;active:boolean;alt:string}){
+ const ref=useRef<HTMLSpanElement>(null),[near,setNear]=useState(false),[src,setSrc]=useState<string>(),[error,setError]=useState(false);
+ useEffect(()=>{if(!active){setNear(false);return;}const observer=new IntersectionObserver(entries=>setNear(entries.some(e=>e.isIntersecting)),{root:ref.current?.closest('.editor-scroll'),rootMargin:'0px'});if(ref.current)observer.observe(ref.current);return()=>observer.disconnect();},[active]);
+ useEffect(()=>{if(!active||!near){setSrc(undefined);return;}let live=true,release:(()=>void)|undefined;const key=session.previewKey(resourceId),cached=pagePreviewCache.acquire(key);
+  if(cached){release=cached.release;setSrc(cached.url);}else if(session.published.has(resourceId)){void window.ichlese.readPageImage(session.state.workspace.session,session.state.page.pageId,resourceId).then(result=>{if(!live)return;try{if(!result.ok)throw Error(result.code);const url=pagePreviewCache.retain(key,result.value);release=()=>pagePreviewCache.release(key);setSrc(url);setError(false);}catch{setSrc(undefined);setError(true);}});}else setError(true);
+  return()=>{live=false;release?.();};
+ },[session,resourceId,session.state.documentRevision,active,near]);
+ return <span ref={ref} className="page-image-preview">{error?<span role="alert">图片读取失败，请重试打开页面。</span>:src?<img src={src} alt={alt}/>:<span aria-hidden="true" className="page-image-placeholder"/>}</span>;
+}
+
+function PageTitle({value,onChange,onError}:{value:string;onChange:(text:string)=>boolean;onError:()=>void}){
+ const field=usePlainField<HTMLInputElement>(value,onChange,'page-title');return <input {...field.props} className="page-title-input" aria-label="页面标题" placeholder="未命名页面" data-edit="page-title" onPaste={e=>{if(/[\r\n\u2028\u2029]/u.test(e.clipboardData.getData('text'))){e.preventDefault();onError();}}}/>;
+}
+
+function PageCanvas({session,sourceView,active:visible}:{session:PageSession;sourceView?:React.ReactNode;active:boolean}){
+ const [,render]=useState(0),[error,setError]=useState(''),[parent,setParent]=useState<{blockId:string;nodeId:string;target?:string}>(),active=useRef<string|undefined>(undefined),lastField=useRef<string|undefined>(undefined),canvas=useRef<HTMLDivElement>(null);
+ useEffect(()=>session.subscribe(()=>render(n=>n+1)),[session]);
+ useEffect(()=>{canvas.current?.querySelectorAll<HTMLDetailsElement>('details[open]').forEach(menu=>{menu.open=false;});},[session.generation]);
+ const document=session.editor.document,pageId=session.state.page.pageId;
+ const change=(blocks:Block[],structural=false,title=session.editor.title,fromStage=false)=>{try{if(session.ended||session.closing&&!fromStage)return false;if(session.editor.change(title,{format:1,blocks},structural))session.edited();setError('');return true;}catch{setError('本次修改超过页面限制或结构无效，原内容和撤销记录已保留。');return false;}};
+ const add=(type:Exclude<Block['type'],'image'>,variant?:string|number,parentId?:string)=>{const b=makeBlock(type,variant);let blocks:Block[];if(parentId)blocks=editBlocks(document.blocks,parentId,p=>p.type==='toggle'?{...p,children:[...p.children,b]}:p);else{blocks=[...document.blocks];const index=blocks.findIndex(b=>b.id===active.current);blocks.splice(index<0?blocks.length:index+1,0,b);}if(change(blocks,true))focusEdit(b.type==='table'?b.columns[0].id:b.type==='list'?b.items[0].id:b.type==='mindmap'?b.root.id:b.id);};
+ const pickImage=(parentId?:string)=>{
+  if(session.stage||session.closing)return;const blocks=session.editor.document.blocks,parentBlock=parentId?findBlock(blocks,parentId):undefined,container=parentId?(parentBlock?.type==='toggle'?parentBlock.children:undefined):blocks;if(!container)return;
+  const after=parentId?container.at(-1)?.id:container.some(b=>b.id===active.current)?active.current:container.at(-1)?.id,instance=session.instanceId;
+  session.stage=(async()=>{try{const result=await window.ichlese.stagePageImage(session.state.workspace.session,pageId);if(!result.ok)throw Error(result.code);if(!result.value)return;const image=result.value;if(session.ended||session.instanceId!==instance)return;
+   const latest=session.editor.document.blocks,parent=parentId?findBlock(latest,parentId):undefined,target=parentId?(parent?.type==='toggle'?parent.children:undefined):latest,index=target?.findIndex(b=>b.id===after);
+   if(!target||(after?index===undefined||index<0:target.length!==0)){setError('原插入位置已变化，请重新选择图片。');return;}
+   session.addImage(image);const b:Block={id:crypto.randomUUID(),type:'image',resourceId:image.resourceId,alt:''},next=[...target];next.splice(after?index!+1:0,0,b);const updated=parentId?editBlocks(latest,parentId,p=>p.type==='toggle'?{...p,children:next}:p):next;if(change(updated,true,session.editor.title,true))focusEdit(b.id);else session.discardImage(image.resourceId);
+  }catch{setError('图片未加入页面，请检查格式、大小或可用空间后重试。');throw Error('image-not-ready');}finally{session.stage=undefined;session.notify();}})();void session.stage.catch(()=>session.notify());session.notify();
+ };
+ const rememberSelection=(target:EventTarget)=>{if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement){const id=target.dataset.edit;if(id&&target.selectionStart!==null&&target.selectionEnd!==null)session.editor.selectField(id,target.selectionStart,target.selectionEnd,target.selectionDirection);}};
+ const restoreHistory=(redo=false)=>{if(session.closing||session.invalidDrafts.size)return;const title=session.editor.title,changed=redo?session.editor.redo():session.editor.undo();if(changed){session.edited();const selection=session.editor.fieldSelection;if(title===session.editor.title&&selection)focusEdit(selection.id,selection.start,selection.end,selection.direction);}};
+ const mapBlock=parent?findBlock(document.blocks,parent.blockId):undefined,mapSource=mapBlock?.type==='mindmap'?mapNodes(mapBlock.root).find(x=>x.node.id===parent?.nodeId):undefined,parentOptions=mapSource&&mapBlock?.type==='mindmap'?mapNodes(mapBlock.root).filter(x=>x.node.id!==mapSource.parent&&!mapNodes(mapSource.node).some(n=>n.node.id===x.node.id)):[];
+ return <PageFieldDrafts.Provider value={{drafts:session.invalidDrafts,update:(id,text)=>session.fieldDraft(id,text)}}><section className="editor-shell" onSelect={e=>rememberSelection(e.target)} onKeyDownCapture={e=>{if(!session.composing&&!session.invalidDrafts.size)rememberSelection(e.target);}} onCompositionStart={()=>session.composition(true)} onCompositionEnd={()=>session.composition(false)} onFocusCapture={e=>{const id=(e.target as HTMLElement).dataset.edit;if(id&&id!==lastField.current){session.editor.boundary();lastField.current=id;}rememberSelection(e.target);}} onKeyDown={e=>{if(session.composing||e.nativeEvent.isComposing||e.keyCode===229)return;if((e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase())){e.preventDefault();if(session.closing||session.invalidDrafts.size)return;try{restoreHistory(e.key.toLowerCase()==='y'||e.shiftKey);}catch{setError('撤销未完成，原内容已保留。');}}}}>
+ <header className="editor-toolbar"><span className={`save-indicator ${session.status}`} aria-live="polite">{session.status==='error'?<WarningCircle/>:<CheckCircle/>}{session.status==='error'?'保存未完成':session.dirty?'正在保存…':'已保存'}</span><div><button type="button" className="icon-button" aria-label="撤销页面内修改" disabled={!session.editor.canUndo||session.closing||!!session.invalidDrafts.size} onClick={()=>{restoreHistory();}}><ArrowCounterClockwise/></button>{session.status==='error'&&<button type="button" className="primary" onClick={()=>void session.flush()}>重试保存</button>}</div></header>
+ <div className="block-toolbar" role="toolbar" aria-label="添加内容块" inert={session.closing}><AddMenu onAdd={add}/><button type="button" onClick={()=>add('table')}><Table/>表格</button><button type="button" disabled={!!session.stage} onClick={()=>pickImage()}><ImageSquare/>图片</button><button type="button" onClick={()=>add('mindmap')}><TreeStructure/>思维导图</button></div>
+ <div ref={canvas} className="editor-scroll"><article className="editor-canvas" inert={session.closing}>
+ <PageTitle value={session.editor.title} onChange={title=>change(session.editor.document.blocks,false,title)} onError={()=>setError('页面标题必须为单行且不超过1024字节。')}/>
+ {(error||session.status==='error')&&<p className="page-local-error" role="alert">{error||(session.error==='stale-page-document'?'页面已有其他修改，当前草稿和撤销记录仍保留。可切换标签继续处理其他页面。':'尚未确认保存，请重试；当前草稿已保留。')}</p>}
+ {sourceView??<section className="source-links page-sources"><button type="button" className="source-toggle" disabled>来源（{session.state.sourceCount}）</button></section>}
+ {document.blocks.map((block,i)=><EditableBlock key={block.id} block={block} index={i} count={document.blocks.length} change={(next,structural)=>change(editBlocks(session.editor.document.blocks,block.id,()=>next),structural)} remove={()=>{if(change(editBlocks(session.editor.document.blocks,block.id,()=>null),true)){const next=document.blocks[i+1]||document.blocks[i-1];if(next)focusEdit(next.id);else requestAnimationFrame(()=>canvas.current?.closest('.editor-shell')?.querySelector<HTMLElement>('.text-add-menu>summary')?.focus());}}} move={delta=>change(moveBlock(session.editor.document.blocks,block.id,delta),true)} addChild={(id,type,variant)=>add(type,variant,id)} pickImage={pickImage} chooseParent={(blockId,nodeId)=>setParent({blockId,nodeId})} onFocus={id=>{active.current=id;}} preview={(resourceId,alt)=><PageImage session={session} resourceId={resourceId} active={visible} alt={alt}/>}/>)}
+ </article></div>
+ {mapSource&&parent&&mapBlock?.type==='mindmap'&&<ParentDialog options={parentOptions} selected={parent.target} onSelect={target=>setParent({...parent,target})} onClose={()=>{setParent(undefined);focusEdit(mapSource.node.id);}} onMove={()=>{const target=parentOptions.find(x=>x.node.id===parent.target);if(!target)return;const root=reparent(mapBlock.root,mapSource.node.id,target.node.id);change(editBlocks(session.editor.document.blocks,mapBlock.id,b=>b.type==='mindmap'?{...b,root}:b),true);setParent(undefined);focusEdit(target.node.expanded?mapSource.node.id:target.node.id);}}/>}
+ </section></PageFieldDrafts.Provider>;
+}
+function ParentDialog({options,selected,onSelect,onClose,onMove}:{options:ReturnType<typeof mapNodes>;selected?:string;onSelect:(id:string)=>void;onClose:()=>void;onMove:()=>void}){
+ const ref=useRef<HTMLDialogElement>(null);useEffect(()=>{ref.current?.showModal();},[]);return <dialog ref={ref} className="parent-dialog" aria-label="更改父节点" onCancel={e=>{e.preventDefault();onClose();}}><header><h2>更改父节点</h2></header><div className="link-options">{options.map(x=><label key={x.node.id}><input type="radio" name="map-parent" checked={selected===x.node.id} onChange={()=>onSelect(x.node.id)}/><span>{x.path.join(' / ')}</span></label>)}</div><footer><button type="button" autoFocus onClick={onClose}>取消</button><button type="button" className="primary" disabled={!options.some(x=>x.node.id===selected)} onClick={onMove}>移动</button></footer></dialog>;
+}
+export function Pages({state,session,sessions,onCreate,onOpen,onReady,revision,sourceView}:{state:Ready;session?:PageSession;sessions:PageSession[];onCreate:()=>void;onOpen:(pageId:string)=>void;onReady:(ready:Ready)=>void;revision:number;sourceView?:(session:PageSession)=>React.ReactNode}){
+ const [query,setQuery]=useState(''),{list,container,onScroll}=usePagePrefix<PageSummary>(state.session+':pages:'+query,c=>window.ichlese.listPages(state.session,{titleQuery:query,excludeLinkedNoteId:null},c),p=>p.pageId,r=>{if(r.session!==state.session||r.libraryId!==state.libraryId)throw Error('stale-session');onReady(r);},revision);
+ return <main className="page-view"><aside className="page-list"><div className="page-list-header"><strong>页面</strong><button type="button" className="icon-button" aria-label="新建自由页面" onClick={onCreate}><Plus/></button></div><label><MagnifyingGlass/><input aria-label="搜索页面" placeholder="搜索页面" value={query} onChange={e=>setQuery(e.currentTarget.value)}/></label><div className="page-list-items" ref={container} onScroll={onScroll}>{list.data?.items.map(p=><button type="button" data-list-id={p.pageId} key={p.pageId} className={session?.state.page.pageId===p.pageId?'active':''} onClick={()=>onOpen(p.pageId)}><FileText size={18}/><span><strong>{titleLabel(p.title)}</strong></span></button>)}{list.error&&<p role="alert">{list.error}<button type="button" onClick={()=>list.retry()}>重试</button></p>}{!list.data?.items.length&&!list.busy&&!list.error&&<p className="empty-mini">没有匹配页面</p>}{list.data?.next&&<button type="button" className="load-more" disabled={list.busy||list.waiting} onClick={()=>list.more()}>加载更多</button>}</div></aside>
+ {session?<div className="page-editors">{sessions.map(s=><div key={s.instanceId} hidden={s!==session}><PageCanvas session={s} active={s===session} sourceView={sourceView?.(s)}/></div>)}</div>:<section className="editor-empty"><button type="button" className="primary" onClick={onCreate}>新建自由页面</button></section>}</main>;
+}

@@ -1,0 +1,78 @@
+# Python virtual environment
+il_env/
+
+# Python bytecode caches
+__pycache__/
+*.py[cod]
+
+# Test caches
+.pytest_cache/
+resources/
+
+# V1-B local runtime and Tika cache
+prototype/v1b/.jre/
+prototype/v1b/.tika/
+
+# Local Playwright CLI session artifacts
+.playwright-cli/
+
+# Local workspaces, assistant context and private project records
+/artifacts/
+/tmp/
+/output/
+/design/
+/.agents/
+/.claude/
+/.codex/
+/TODO.md
+/handoff.md
+/CONTEXT.md
+/docs/agents/
+/docs/research/
+/docs/product/
+/docs/archived/
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.log
+*.zip
+node_modules/
+
+# Historical investigations and local release evidence
+/app/scripts/compare-s5*
+/app/scripts/diagnose-s5*
+/app/scripts/probe-s[56]*
+/app/scripts/verify-s[456]-*
+/app/scripts/export-s6-*
+
+# Only publish generated fixtures, their manifest and regression demos.
+/prototype/*
+!/prototype/synthetic-fixtures.sha256
+!/prototype/v1[d-g]/
+!/prototype/v[234]/
+/prototype/v*/*
+!/prototype/v1[de]/corpus.py
+!/prototype/v1[de]/corpus_data/
+!/prototype/v1g/corpus_manifest.json
+!/prototype/v1f/demo.html
+!/prototype/v[234]/demo.html
+/prototype/v1[de]/corpus_data/*
+!/prototype/v1d/corpus_data/block_diagram.pdf
+!/prototype/v1d/corpus_data/clear_two_column.pdf
+!/prototype/v1d/corpus_data/complex_multi_column_table.pdf
+!/prototype/v1d/corpus_data/flowchart.pdf
+!/prototype/v1d/corpus_data/mixed_with_simple_table.pdf
+!/prototype/v1d/corpus_data/single_column.pdf
+!/prototype/v1e/corpus_data/revision_del.docx
+!/prototype/v1e/corpus_data/revision_ins.docx
+!/prototype/v1e/corpus_data/revision_moveFrom.docx
+!/prototype/v1e/corpus_data/revision_moveTo.docx
+!/prototype/v1e/corpus_data/revision_pPrChange.docx
+!/prototype/v1e/corpus_data/revision_rPrChange.docx
+!/prototype/v1e/corpus_data/structure_truth.docx
+!/prototype/README.md
+!/prototype/v4/example-table.svg

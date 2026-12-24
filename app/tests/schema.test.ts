@@ -1,0 +1,31 @@
+import { test, expect } from 'vitest';
+import Database from 'better-sqlite3';
+import { readFileSync } from 'node:fs';
+import { initialWorkspace, validateWorkspace } from '../shared/workspace.js';
+const schema = readFileSync(new URL('../main/library/migrations/0001-initialize-library.sql', import.meta.url), 'utf8');
+test('approved schema enforces singleton, JSON, revision and ownership constraints', () => {
+  const db = new Database(':memory:');
+  db.pragma('foreign_keys = ON'); db.pragma('trusted_schema = OFF');
+  db.exec(schema);
+  const id = '12345678-1234-4234-9234-123456789abc';
+  expect(() => db.prepare('INSERT INTO workspace_state VALUES(1,0,?)').run('{}')).toThrow();
+  db.prepare('INSERT INTO library_meta VALUES(1,?)').run(id);
+  expect(() => db.prepare('INSERT INTO library_meta VALUES(2,?)').run(id)).toThrow();
+  for (const json of ['invalid', '[]', 'null', '1']) expect(() => db.prepare('INSERT INTO workspace_state VALUES(1,0,?)').run(json)).toThrow();
+  for (const revision of [-1, Number.MAX_SAFE_INTEGER + 1]) expect(() => db.prepare('INSERT INTO workspace_state VALUES(1,?,?)').run(revision, '{}')).toThrow();
+  db.prepare('INSERT INTO workspace_state VALUES(1,0,?)').run(JSON.stringify(initialWorkspace()));
+  expect(db.pragma('application_id', {simple:true})).toBe(1229738821);
+  expect(db.pragma('user_version', {simple:true})).toBe(1);
+  expect(() => db.exec(schema)).toThrow();
+  db.close();
+});
+test('workspace preserves ordered references and rejects duplicate, unknown and transient fields', () => {
+  const snapshot = initialWorkspace();
+  expect(() => validateWorkspace(snapshot)).not.toThrow();
+  const combined = { ...snapshot, tabs: [{kind:'library'}, {kind:'book',objectId:'b'}, {kind:'page',objectId:'p'}], activeTab:{kind:'page',objectId:'p'} };
+  expect(() => validateWorkspace(combined, () => true)).not.toThrow();
+  expect(() => validateWorkspace(combined)).toThrow('invalid-workspace');
+  expect(() => validateWorkspace({...snapshot, tabs:[{kind:'library'},{kind:'library'}]})).toThrow();
+  expect(() => validateWorkspace({...snapshot, selection:'temporary'})).toThrow();
+  expect(() => validateWorkspace({...snapshot, readerPanels:{...snapshot.readerPanels,outlineWidth:NaN}})).toThrow();
+});

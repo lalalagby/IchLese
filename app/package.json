@@ -1,0 +1,58 @@
+{
+  "name": "ichlese",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist-main/main/main.js",
+  "scripts": {
+    "pretest": "npm run build",
+    "test": "vitest run",
+    "check": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && electron .",
+    "test:desktop": "node scripts/verify-desktop.mjs",
+    "test:ui": "node scripts/verify-ui-baseline.mjs",
+    "test:windows": "node scripts/verify-windows.mjs",
+    "package": "node scripts/package.mjs",
+    "release:accept": "..\\il_env\\Scripts\\python.exe -B scripts/accept_release.py",
+    "verify:container": "npm run check && npm run build && vitest run tests/schema.test.ts tests/storage-core.test.ts tests/upgrade.test.ts tests/selection.test.ts tests/notes.test.ts tests/notes-upgrade.test.ts tests/note-save.test.ts tests/notes-schema.test.ts tests/notes-recovery.test.ts tests/thoughts.test.ts tests/note-list.test.ts tests/note-projection.test.ts tests/paged-notes.test.ts tests/notes-worker.test.ts tests/pages.test.ts tests/pages-schema.test.ts tests/pages-upgrade.test.ts tests/pages-rollback.test.ts tests/pages-worker.test.ts tests/page-images.test.ts tests/page-editor.test.ts tests/page-save.test.ts tests/page-prefix.test.ts tests/page-links.test.ts tests/page-document.test.ts tests/page-title.test.ts tests/pages-m1.test.ts tests/search.test.ts tests/search-worker.test.ts tests/search-preload.test.ts tests/transfers.test.ts",
+    "test:imports": "node scripts/verify-import.mjs",
+    "build:converter": "node scripts/build-converter.mjs",
+    "test:reader": "node scripts/verify-reader.mjs && node scripts/verify-reader-layout.mjs && node scripts/verify-reader-pdf.mjs && node scripts/verify-reader-failures.mjs",
+    "test:notes": "node scripts/verify-notes.mjs",
+    "test:thoughts": "node scripts/verify-thoughts.mjs",
+    "test:note-overview": "node scripts/verify-note-overview.mjs"
+  },
+  "allowScripts": {
+    "better-sqlite3": false
+  },
+  "dependencies": {
+    "@fontsource/noto-serif-sc": "5.3.0",
+    "@phosphor-icons/react": "2.1.10",
+    "@tiptap/core": "3.31.3",
+    "@tiptap/pm": "3.31.3",
+    "antd": "6.6.7",
+    "better-sqlite3": "13.0.3",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.4.299",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "yauzl": "3.4.0",
+    "yazl": "3.3.1"
+  },
+  "devDependencies": {
+    "@ant-design/cssinjs": "2.1.2",
+    "@electron/packager": "20.3.0",
+    "@types/better-sqlite3": "7.6.13",
+    "@types/node": "24.10.1",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@types/yauzl": "3.4.0",
+    "@types/yazl": "3.3.1",
+    "electron": "44.4.3",
+    "playwright": "1.63.0",
+    "typescript": "7.0.2",
+    "vite": "8.3.0",
+    "vitest": "5.0.1"
+  }
+}

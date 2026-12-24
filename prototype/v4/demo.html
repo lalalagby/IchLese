@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>V4 页面块与本地持久化验证</title>
+  <style>
+    :root { color-scheme: light; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; color: #1f2925; background: #eceae4; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-width: 320px; }
+    button, input, textarea, select { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .52; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 3px solid #9c590c; outline-offset: 2px; }
+    header { display: flex; justify-content: space-between; align-items: end; gap: 20px; padding: 19px 25px; border-bottom: 1px solid #cfccc4; background: #faf8f3; }
+    h1 { margin: 0 0 5px; font: 700 25px/1.25 Georgia, "Noto Serif SC", serif; }
+    header p { max-width: 860px; margin: 0; color: #59635e; line-height: 1.55; }
+    .prototype-badge { flex: none; border: 1px solid #8c877c; border-radius: 999px; padding: 6px 10px; color: #514e48; font-size: 12px; }
+    .workspace { display: grid; grid-template-columns: 260px minmax(560px, 1fr) 300px; gap: 12px; max-width: 1540px; min-height: calc(100vh - 98px); margin: 0 auto; padding: 12px; }
+    .panel { border: 1px solid #d0cdc5; border-radius: 11px; background: #fbfaf7; box-shadow: 0 7px 22px rgba(45, 42, 35, .05); }
+    .sidebar, .inspector { height: calc(100vh - 122px); min-height: 650px; overflow: auto; padding: 14px; }
+    .sidebar h2, .inspector h2 { margin: 0 0 11px; font-size: 16px; }
+    .search-row { position: relative; margin-bottom: 13px; }
+    .search-row input { width: 100%; border: 1px solid #aab0ac; border-radius: 8px; padding: 9px 10px; }
+    #search-result { margin: -4px 0 12px; padding: 9px; border-left: 4px solid #2b735c; background: #eef5f1; color: #355047; line-height: 1.45; font-size: 12px; }
+    .page-list { display: grid; gap: 7px; }
+    .page-tab { width: 100%; border: 1px solid #cbc8c0; border-radius: 8px; padding: 10px; background: #fff; color: inherit; text-align: left; }
+    .page-tab[aria-current="page"] { border-color: #266451; background: #eaf3ef; box-shadow: inset 4px 0 #266451; }
+    .sidebar-note { margin-top: 15px; padding-top: 13px; border-top: 1px solid #dedbd4; color: #65706a; font-size: 12px; line-height: 1.55; }
+    .editor { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: calc(100vh - 122px); min-height: 650px; overflow: hidden; }
+    .editor-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 9px; padding: 10px 13px; border-bottom: 1px solid #d9d6ce; }
+    .toolbar-group { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+    .button, .toolbar-group button, .toolbar-group select { border: 1px solid #aab0ac; border-radius: 8px; padding: 7px 10px; background: #fff; color: inherit; }
+    .button:hover, .toolbar-group button:hover { border-color: #286a56; }
+    .danger { border-color: #caa29e !important; color: #8a3029 !important; }
+    .editor-scroll { overflow: auto; padding: 26px clamp(18px, 5vw, 68px) 60px; background: #fffefa; }
+    #page-title { width: 100%; margin-bottom: 19px; border: 0; border-bottom: 1px solid transparent; padding: 4px 2px 9px; background: transparent; color: inherit; font: 700 28px/1.3 Georgia, "Noto Serif SC", serif; }
+    #page-title:hover, #page-title:focus { border-bottom-color: #9aa49f; }
+    #blocks { display: grid; gap: 12px; }
+    .block { position: relative; border: 1px solid transparent; border-radius: 8px; padding: 8px 9px; }
+    .block:hover, .block:focus-within { border-color: #d3d8d5; background: #fcfcfa; }
+    .block-label { display: block; margin-bottom: 6px; color: #6b756f; font-size: 11px; font-weight: 600; letter-spacing: .03em; }
+    .block input, .block textarea { width: 100%; border: 1px solid #c2c7c4; border-radius: 6px; padding: 8px 9px; background: #fff; color: inherit; line-height: 1.55; }
+    .block textarea { min-height: 74px; resize: vertical; }
+    .heading-input { font-size: 21px; font-weight: 700; }
+    .quote-block { border-left: 4px solid #799889; }
+    .quote-block textarea { font-family: Georgia, "Noto Serif SC", serif; font-style: italic; }
+    .list-lines { white-space: pre-wrap; }
+    .divider { height: 1px; margin: 13px 0; background: #cbc8bf; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #c9c6be; padding: 0; }
+    th { background: #f1efe9; }
+    td input, th input { border: 0 !important; border-radius: 0 !important; min-width: 105px; }
+    figure { margin: 0; }
+    figure img { display: block; width: min(100%, 620px); height: auto; border: 1px solid #cac7be; border-radius: 7px; background: #fff; }
+    figcaption { margin-top: 7px; color: #626c67; font-size: 12px; }
+    .fold-head { display: flex; align-items: center; gap: 8px; }
+    .fold-head button { border: 1px solid #a9b0ab; border-radius: 7px; padding: 6px 9px; background: #fff; color: inherit; }
+    .fold-body { margin: 8px 0 0 12px; padding: 10px 12px; border-left: 3px solid #8da79b; background: #f3f7f5; line-height: 1.6; }
+    .temporary-open { margin-left: auto; border-radius: 999px; padding: 3px 7px; background: #dcefe7; color: #1c604c; font-size: 11px; }
+    .mindmap-shell { border: 1px solid #c9cec9; border-radius: 8px; padding: 12px; background: #f7f8f5; }
+    .mindmap-help { margin: 0 0 11px; color: #5f6963; font-size: 12px; line-height: 1.5; }
+    .mindmap-tree, .mindmap-tree ul { list-style: none; margin: 0; padding-left: 20px; }
+    .mindmap-tree { padding-left: 0; }
+    .mind-node { margin: 5px 0; }
+    .node-card { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; border: 1px solid #aeb8b2; border-radius: 7px; padding: 7px 9px; background: #fff; }
+    .node-card[aria-selected="true"] { border-color: #236852; background: #e9f3ef; box-shadow: 0 0 0 2px rgba(35,104,82,.18); }
+    .node-card.drag-over { border-style: dashed; border-width: 2px; }
+    .node-card button { border: 0; padding: 0; background: transparent; color: inherit; text-align: left; }
+    .node-card small { color: #6a746e; }
+    .node-children.collapsed { display: none; }
+    .mindmap-controls { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(130px, 1fr) auto; gap: 7px; margin-top: 13px; }
+    .mindmap-controls select, .mindmap-controls button { min-width: 0; border: 1px solid #aab0ac; border-radius: 7px; padding: 7px 8px; background: #fff; color: inherit; }
+    .editor-status { display: flex; justify-content: space-between; gap: 12px; align-items: center; min-height: 52px; padding: 9px 13px; border-top: 1px solid #d8d5cd; background: #eef5f2; color: #31483f; font-size: 13px; }
+    .editor-status.error { background: #faece9; color: #7e2e27; }
+    .editor-status.saving { background: #f4f1e2; color: #5e552b; }
+    #retry-save { border: 1px solid currentColor; border-radius: 7px; padding: 6px 9px; background: #fff; color: inherit; }
+    .inspector section { margin-bottom: 17px; padding-bottom: 15px; border-bottom: 1px solid #dedbd4; }
+    .inspector h3 { margin: 0 0 8px; font-size: 13px; }
+    .inspector p { margin: 5px 0; color: #5d6862; line-height: 1.5; font-size: 12px; }
+    .value { color: #243c33 !important; font-weight: 600; }
+    .matrix { display: grid; gap: 5px; }
+    .matrix span { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+    .pass { color: #17604b; font-weight: 700; }
+    .failure-note { padding: 9px; border-left: 4px solid #ac5c22; background: #f8eee5; }
+    @media (max-width: 1200px) {
+      .workspace { grid-template-columns: 220px minmax(520px, 1fr); }
+      .inspector { grid-column: 1 / -1; height: auto; min-height: 0; }
+    }
+    @media (max-width: 760px) {
+      header { align-items: start; flex-direction: column; }
+      .workspace { grid-template-columns: 1fr; padding: 7px; }
+      .sidebar, .editor, .inspector { height: auto; min-height: 0; }
+      .editor-scroll { max-height: 720px; padding: 22px 14px 45px; }
+      .mindmap-controls { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>V4：把阅读线索发展为可编辑页面</h1>
+      <p>本逻辑原型验证块结构、表格、真实本地图像、折叠、单根思维导图、自动保存、页面独立撤销与浏览器本地恢复。数据是确定性 fixtures，不代表正式数据库或产品存储已完成。</p>
+    </div>
+    <span class="prototype-badge">逻辑原型 · 非正式产品</span>
+  </header>
+
+  <main class="workspace">
+    <nav class="panel sidebar" aria-label="笔记页面">
+      <h2>笔记页面</h2>
+      <div class="search-row"><label for="page-search" class="block-label">搜索页面内容</label><input id="page-search" type="search" placeholder="试试：间隔复习"></div>
+      <div id="search-result" role="status" aria-live="polite" hidden></div>
+      <div id="page-list" class="page-list"></div>
+      <p class="sidebar-note">搜索命中折叠内容时仅临时展开；清空搜索后恢复原折叠状态，不写入持久化数据。</p>
+    </nav>
+
+    <section class="panel editor" aria-label="页面编辑器">
+      <div class="editor-toolbar">
+        <div class="toolbar-group" aria-label="编辑操作">
+          <button id="undo" type="button">撤销</button>
+          <button id="redo" type="button">重做</button>
+          <button id="simulate-restart" type="button">模拟重启恢复</button>
+        </div>
+        <div class="toolbar-group" aria-label="新增块">
+          <label for="new-block-type">新增块</label>
+          <select id="new-block-type">
+            <option value="paragraph">正文</option><option value="heading">标题</option><option value="quote">引用</option><option value="list">待办列表</option><option value="divider">分隔线</option><option value="table">表格</option><option value="image">图片</option><option value="toggle">折叠块</option><option value="mindmap">思维导图</option>
+          </select>
+          <button id="add-block" type="button">添加</button>
+        </div>
+      </div>
+      <div class="editor-scroll" id="editor-scroll">
+        <label class="block-label" for="page-title">页面标题</label>
+        <input id="page-title" autocomplete="off">
+        <div id="blocks"></div>
+      </div>
+      <div id="editor-status" class="editor-status" role="status" aria-live="polite">
+        <span id="status-text">已从本地 fixture 载入。</span>
+        <button id="retry-save" type="button" hidden>重试保存</button>
+      </div>
+    </section>
+
+    <aside class="panel inspector" aria-label="验证控制与能力状态">
+      <h2>验证控制</h2>
+      <section>
+        <h3>自动保存失败</h3>
+        <p>点击后，下一次编辑会模拟保存失败；最后一次成功快照保持不变，页面不可无提示关闭。</p>
+        <button class="button danger" id="fail-next-save" type="button">令下一次保存失败</button>
+        <button class="button" id="close-page" type="button">关闭当前页面</button>
+      </section>
+      <section>
+        <h3>受管图片引用</h3>
+        <p class="value" id="asset-count">引用页面：2</p>
+        <p id="asset-state">资源仍受页面引用，不会清理。</p>
+        <button class="button" id="toggle-image-reference" type="button">从当前页移除图片</button>
+      </section>
+      <section>
+        <h3>思维导图状态</h3>
+        <p id="mindmap-state">选择节点后可改父级与顺序；也可拖到目标节点下。树形排布由层级和兄弟顺序自动计算。</p>
+        <button class="button" id="auto-layout" type="button">重新自动布局</button>
+      </section>
+      <section>
+        <h3>V4 能力矩阵</h3>
+        <div class="matrix">
+          <span>页面块共存 <b class="pass">已装载</b></span>
+          <span>折叠与搜索 <b class="pass">可交互</b></span>
+          <span>思维导图 <b class="pass">可移动</b></span>
+          <span>自动保存 <b class="pass">可注入失败</b></span>
+          <span>页面独立撤销 <b class="pass">可验证</b></span>
+          <span>本地恢复 <b class="pass">可重启</b></span>
+        </div>
+      </section>
+      <p class="failure-note">失败分类固定为：结构拒绝、保存失败、恢复损坏、资源保护失败、交互或无障碍失败。未验证的能力不会显示为正式完成。</p>
+    </aside>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "ichlese-v4-prototype-state-v1";
+    const IMAGE_SRC = "./example-table.svg";
+    const deepClone = value => JSON.parse(JSON.stringify(value));
+    const uid = prefix => `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+    const initialPages = [
+      {
+        id: "page-a", title: "主动阅读：理解、检索与复习", dirty: false, saveState: "saved", undo: [], redo: [],
+        blocks: [
+          { id: "h-a", type: "heading", level: 2, text: "理解不是终点" },
+          { id: "p-a", type: "paragraph", text: "把重要原文转化为问题，再用自己的语言重述，是从熟悉感走向可检索知识的关键。" },
+          { id: "q-a", type: "quote", text: "练习的价值，不在于证明看过答案，而在于暴露尚未形成的连接。" },
+          { id: "l-a", type: "list", style: "todo", items: ["先回忆，再核对", "记录错误类型", "安排下一次检索"] },
+          { id: "d-a", type: "divider" },
+          { id: "t-a", type: "table", rows: [["策略", "作用", "下一步"], ["主动回忆", "检验可提取性", "明天复测"], ["间隔复习", "抵抗遗忘", "一周后复测"]] },
+          { id: "i-a", type: "image", src: IMAGE_SRC, alt: "合成示例：三次阅读的页数", assetId: "sha256-v4-real-page" },
+          { id: "f-a", type: "toggle", summary: "为什么要安排间隔复习？", collapsed: true, body: "间隔复习让每次提取发生在即将遗忘的边缘，搜索命中此内容时只能临时展开。" },
+          { id: "m-a", type: "mindmap", selectedId: "m-retrieve", nodes: [{ id: "m-root", text: "主动学习", collapsed: false, children: [{ id: "m-understand", text: "理解", collapsed: false, children: [] }, { id: "m-retrieve", text: "检索", collapsed: false, children: [{ id: "m-question", text: "问题驱动", collapsed: false, children: [] }] }, { id: "m-space", text: "间隔", collapsed: true, children: [{ id: "m-review", text: "复习计划", collapsed: false, children: [] }] }] }] }
+        ]
+      },
+      {
+        id: "page-b", title: "检索练习清单", dirty: false, saveState: "saved", undo: [], redo: [],
+        blocks: [
+          { id: "h-b", type: "heading", level: 2, text: "下一轮复习" },
+          { id: "p-b", type: "paragraph", text: "先回答三个问题，再打开原文核对。" },
+          { id: "i-b", type: "image", src: IMAGE_SRC, alt: "合成示例：三次阅读的页数", assetId: "sha256-v4-real-page" }
+        ]
+      }
+    ];
+
+    const state = {
+      pages: deepClone(initialPages), activePageId: "page-a", failNextSave: false, temporaryOpenIds: new Set(), query: "", saveTimer: null, draggedNodeId: null, assetCleaned: false
+    };
+
+    function page() { return state.pages.find(item => item.id === state.activePageId); }
+    function findBlock(id, targetPage = page()) { return targetPage.blocks.find(block => block.id === id); }
+    function snapshot(target = page()) { return { title: target.title, blocks: deepClone(target.blocks) }; }
+    function applySnapshot(target, value) { target.title = value.title; target.blocks = deepClone(value.blocks); }
+    function recordHistory(target = page()) { target.undo.push(snapshot(target)); if (target.undo.length > 40) target.undo.shift(); target.redo = []; }
+    function persistedPayload() { return { pages: state.pages.map(({undo, redo, dirty, saveState, ...rest}) => deepClone(rest)), activePageId: state.activePageId, assetCleaned: state.assetCleaned }; }
+    function setStatus(message, kind = "saved") {
+      const shell = document.querySelector("#editor-status");
+      shell.className = `editor-status ${kind === "error" ? "error" : kind === "saving" ? "saving" : ""}`;
+      document.querySelector("#status-text").textContent = message;
+      document.querySelector("#retry-save").hidden = kind !== "error";
+    }
+    function scheduleSave(target = page()) {
+      target.dirty = true; target.saveState = "saving";
+      window.clearTimeout(state.saveTimer);
+      setStatus("正在自动保存本地 fixture…", "saving");
+      updateControls();
+      state.saveTimer = window.setTimeout(() => saveNow(target), 280);
+    }
+    function saveNow(target = page()) {
+      if (state.failNextSave) {
+        state.failNextSave = false; target.saveState = "error"; target.dirty = true;
+        setStatus("保存失败：保留最后一次成功快照；请重试后再关闭页面。", "error");
+        updateControls(); return false;
+      }
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(persistedPayload()));
+        target.saveState = "saved"; target.dirty = false;
+        setStatus(`已自动保存“${target.title}”到浏览器本地 fixture。`);
+        updateControls(); return true;
+      } catch (error) {
+        target.saveState = "error"; target.dirty = true;
+        setStatus("保存失败：浏览器本地存储不可用；页面保持未保存。", "error");
+        updateControls(); return false;
+      }
+    }
+    function loadPersisted() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) { localStorage.setItem(STORAGE_KEY, JSON.stringify(persistedPayload())); return false; }
+      try {
+        const data = JSON.parse(raw);
+        if (!Array.isArray(data.pages) || !data.pages.length) throw new Error("invalid pages");
+        state.pages = data.pages.map(item => ({...deepClone(item), dirty: false, saveState: "saved", undo: [], redo: []}));
+        state.activePageId = state.pages.some(item => item.id === data.activePageId) ? data.activePageId : state.pages[0].id;
+        state.assetCleaned = Boolean(data.assetCleaned);
+        return true;
+      } catch (error) {
+        setStatus("恢复失败：本地 fixture 已损坏，未静默覆盖。", "error");
+        return null;
+      }
+    }
+    function edit(mutator) { const target = page(); recordHistory(target); mutator(target); scheduleSave(target); render(); }
+
+    function escapeHtml(value) { return String(value).replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char])); }
+    function blockHtml(block) {
+      if (block.type === "heading") return `<section class="block"><label class="block-label" for="block-${block.id}">标题 ${block.level}</label><input class="heading-input" id="block-${block.id}" data-edit-text="${block.id}" value="${escapeHtml(block.text)}"></section>`;
+      if (block.type === "paragraph") return `<section class="block"><label class="block-label" for="block-${block.id}">正文</label><textarea id="block-${block.id}" data-edit-text="${block.id}">${escapeHtml(block.text)}</textarea></section>`;
+      if (block.type === "quote") return `<section class="block quote-block"><label class="block-label" for="block-${block.id}">引用</label><textarea id="block-${block.id}" data-edit-text="${block.id}">${escapeHtml(block.text)}</textarea></section>`;
+      if (block.type === "list") return `<section class="block"><label class="block-label" for="block-${block.id}">待办列表 · 每行一项</label><textarea class="list-lines" id="block-${block.id}" data-edit-list="${block.id}">${escapeHtml(block.items.join("\n"))}</textarea></section>`;
+      if (block.type === "divider") return `<section class="block" aria-label="分隔线"><span class="block-label">分隔线</span><div class="divider"></div></section>`;
+      if (block.type === "table") return `<section class="block"><span class="block-label">基础纯文本表格</span><div class="table-wrap"><table><tbody>${block.rows.map((row, r) => `<tr>${row.map((cell, c) => `${r === 0 ? "<th>" : "<td>"}<input aria-label="第 ${r + 1} 行第 ${c + 1} 列" data-table-block="${block.id}" data-row="${r}" data-col="${c}" value="${escapeHtml(cell)}">${r === 0 ? "</th>" : "</td>"}`).join("")}</tr>`).join("")}</tbody></table></div></section>`;
+      if (block.type === "image") return `<section class="block"><span class="block-label">本地图片 · 受管资源</span><figure><img src="${block.src}" alt="${escapeHtml(block.alt)}"><figcaption>${escapeHtml(block.alt)} · <code>${block.assetId}</code></figcaption></figure></section>`;
+      if (block.type === "toggle") {
+        const temporary = state.temporaryOpenIds.has(block.id);
+        const open = !block.collapsed || temporary;
+        return `<section class="block"><span class="block-label">折叠块</span><div class="fold-head"><button type="button" data-toggle-fold="${block.id}" aria-expanded="${open}">${open ? "收起" : "展开"}</button><strong>${escapeHtml(block.summary)}</strong>${temporary ? '<span class="temporary-open">搜索临时展开</span>' : ""}</div><div class="fold-body" ${open ? "" : "hidden"}>${escapeHtml(block.body)}</div></section>`;
+      }
+      if (block.type === "mindmap") return mindmapHtml(block);
+      return "";
+    }
+    function nodeOptions(nodes, depth = 0) { return nodes.flatMap(node => [{ id: node.id, label: `${"—".repeat(depth)} ${node.text}` }, ...nodeOptions(node.children, depth + 1)]); }
+    function nodeHtml(node, selectedId, isRoot = false) {
+      const hasChildren = node.children.length > 0;
+      return `<li class="mind-node"><div class="node-card" draggable="${!isRoot}" data-node-id="${node.id}" aria-selected="${node.id === selectedId}"><button type="button" data-select-node="${node.id}" aria-label="选择节点 ${escapeHtml(node.text)}">${escapeHtml(node.text)}</button>${hasChildren ? `<button type="button" data-collapse-node="${node.id}" aria-label="${node.collapsed ? "展开" : "折叠"} ${escapeHtml(node.text)}"><small>${node.collapsed ? "已折叠" : "展开中"}</small></button>` : ""}</div>${hasChildren ? `<ul class="node-children ${node.collapsed ? "collapsed" : ""}">${node.children.map(child => nodeHtml(child, selectedId)).join("")}</ul>` : ""}</li>`;
+    }
+    function mindmapHtml(block) {
+      const options = nodeOptions(block.nodes);
+      const selected = options.find(item => item.id === block.selectedId) || options[0];
+      return `<section class="block"><span class="block-label">单根纯文本思维导图</span><div class="mindmap-shell"><p class="mindmap-help">拖动非根节点到目标节点可改变层级；键盘用户可用下方父级与顺序控件。禁止环和第二个根。</p><ul class="mindmap-tree" role="tree">${block.nodes.map(node => nodeHtml(node, block.selectedId, true)).join("")}</ul><div class="mindmap-controls"><label>选中节点<select id="selected-node" aria-label="选中节点">${options.map(item => `<option value="${item.id}" ${item.id === selected.id ? "selected" : ""}>${escapeHtml(item.label)}</option>`).join("")}</select></label><label>新父级<select id="new-parent" aria-label="新父级">${options.filter(item => item.id !== selected.id).map(item => `<option value="${item.id}">${escapeHtml(item.label)}</option>`).join("")}</select></label><button type="button" id="move-node">移为末位子节点</button></div></div></section>`;
+    }
+    function renderBlocks() { document.querySelector("#blocks").innerHTML = page().blocks.map(blockHtml).join(""); }
+    function renderPages() { document.querySelector("#page-list").innerHTML = state.pages.map(item => `<button type="button" class="page-tab" data-page-id="${item.id}" aria-current="${item.id === state.activePageId ? "page" : "false"}">${escapeHtml(item.title)}${item.dirty ? " · 未保存" : ""}</button>`).join(""); }
+    function render() {
+      document.querySelector("#page-title").value = page().title;
+      renderPages(); renderBlocks(); renderAssetState(); updateControls();
+    }
+    function updateControls() {
+      const target = page();
+      document.querySelector("#undo").disabled = target.undo.length === 0;
+      document.querySelector("#redo").disabled = target.redo.length === 0;
+      document.querySelector("#close-page").disabled = target.dirty || target.saveState === "error";
+    }
+
+    function walkNodes(nodes, parent = null) { return nodes.flatMap(node => [{node, parent}, ...walkNodes(node.children, node)]); }
+    function mindmapBlock() { return page().blocks.find(block => block.type === "mindmap"); }
+    function findNode(block, id) { return walkNodes(block.nodes).find(item => item.node.id === id); }
+    function subtreeHas(node, id) { return node.id === id || node.children.some(child => subtreeHas(child, id)); }
+    function canMoveNode(block, nodeId, parentId) {
+      const source = findNode(block, nodeId); const target = findNode(block, parentId);
+      return Boolean(source && source.parent && target && !subtreeHas(source.node, parentId));
+    }
+    function moveNode(block, nodeId, parentId) {
+      const source = findNode(block, nodeId); const target = findNode(block, parentId);
+      if (!canMoveNode(block, nodeId, parentId)) return false;
+      source.parent.children = source.parent.children.filter(child => child.id !== nodeId);
+      target.node.children.push(source.node); target.node.collapsed = false; block.selectedId = nodeId;
+      return true;
+    }
+    function currentImageBlock() { return page().blocks.find(block => block.type === "image"); }
+    function assetReferenceCount() { return state.pages.filter(item => item.blocks.some(block => block.type === "image" && block.assetId === "sha256-v4-real-page")).length; }
+    function renderAssetState() {
+      const count = assetReferenceCount(); const currentHas = Boolean(currentImageBlock());
+      document.querySelector("#asset-count").textContent = `引用页面：${count}`;
+      document.querySelector("#asset-state").textContent = count ? "资源仍受页面引用，不会清理。" : "零引用：仅受管 fixture 资源被标记为可安全清理；未触碰仓库源图。";
+      document.querySelector("#toggle-image-reference").textContent = currentHas ? "从当前页移除图片" : "在当前页恢复图片引用";
+    }
+
+    function searchPages(query) {
+      state.query = query; state.temporaryOpenIds.clear();
+      const normalized = query.trim().toLocaleLowerCase();
+      const hits = [];
+      if (normalized) state.pages.forEach(item => item.blocks.forEach(block => {
+        const text = block.type === "table" ? block.rows.flat().join(" ") : block.type === "list" ? block.items.join(" ") : block.type === "mindmap" ? nodeOptions(block.nodes).map(node => node.label).join(" ") : [block.text, block.summary, block.body, block.alt].filter(Boolean).join(" ");
+        if (text.toLocaleLowerCase().includes(normalized)) {
+          hits.push(item.id);
+          if (block.type === "toggle" && block.collapsed && item.id === state.activePageId) state.temporaryOpenIds.add(block.id);
+        }
+      }));
+      const result = document.querySelector("#search-result");
+      result.hidden = !normalized;
+      if (normalized) result.textContent = hits.length ? `找到 ${new Set(hits).size} 个页面；折叠命中仅临时展开。` : "没有匹配页面。";
+      renderBlocks();
+    }
+
+    function addBlock(type) {
+      const factories = {
+        paragraph: () => ({id:uid("p"), type, text:"新正文块"}), heading: () => ({id:uid("h"), type, level:2, text:"新标题"}), quote: () => ({id:uid("q"), type, text:"新引用"}), list: () => ({id:uid("l"), type, style:"todo", items:["新待办"]}), divider: () => ({id:uid("d"), type}), table: () => ({id:uid("t"), type, rows:[["列一","列二"],["内容","内容"]]}), image: () => ({id:uid("i"), type, src:IMAGE_SRC, alt:"合成示例：三次阅读的页数", assetId:"sha256-v4-real-page"}), toggle: () => ({id:uid("f"), type, summary:"新折叠块", collapsed:false, body:"折叠块正文"}), mindmap: () => ({id:uid("m"), type, selectedId:"new-root", nodes:[{id:"new-root",text:"新主题",collapsed:false,children:[]}]})
+      };
+      edit(target => target.blocks.push(factories[type]()));
+    }
+
+    document.addEventListener("click", event => {
+      const pageButton = event.target.closest("[data-page-id]");
+      if (pageButton) {
+        if (page().dirty) { setStatus("当前页面尚未成功保存，不能无提示切换。", "error"); return; }
+        state.activePageId = pageButton.dataset.pageId; state.temporaryOpenIds.clear(); state.query = ""; document.querySelector("#page-search").value = ""; document.querySelector("#search-result").hidden = true;
+        render(); setStatus(`已打开“${page().title}”；该页撤销栈保持独立。`); return;
+      }
+      const fold = event.target.closest("[data-toggle-fold]");
+      if (fold) { edit(() => { const block = findBlock(fold.dataset.toggleFold); block.collapsed = !block.collapsed; state.temporaryOpenIds.delete(block.id); }); return; }
+      const selectNode = event.target.closest("[data-select-node]");
+      if (selectNode) { const block = mindmapBlock(); if (block) { block.selectedId = selectNode.dataset.selectNode; renderBlocks(); } return; }
+      const collapseNode = event.target.closest("[data-collapse-node]");
+      if (collapseNode) { edit(() => { const found = findNode(mindmapBlock(), collapseNode.dataset.collapseNode); found.node.collapsed = !found.node.collapsed; }); return; }
+    });
+
+    document.querySelector("#page-title").addEventListener("change", event => edit(target => { target.title = event.target.value.trim() || "未命名页面"; }));
+    document.querySelector("#blocks").addEventListener("change", event => {
+      if (event.target.matches("[data-edit-text]")) edit(() => { findBlock(event.target.dataset.editText).text = event.target.value; });
+      if (event.target.matches("[data-edit-list]")) edit(() => { findBlock(event.target.dataset.editList).items = event.target.value.split("\n").filter(Boolean); });
+      if (event.target.matches("[data-table-block]")) edit(() => { findBlock(event.target.dataset.tableBlock).rows[Number(event.target.dataset.row)][Number(event.target.dataset.col)] = event.target.value; });
+      if (event.target.id === "selected-node") { const block = mindmapBlock(); block.selectedId = event.target.value; renderBlocks(); }
+    });
+    document.querySelector("#blocks").addEventListener("dragstart", event => { const card = event.target.closest("[data-node-id]"); if (card && card.getAttribute("draggable") === "true") { state.draggedNodeId = card.dataset.nodeId; event.dataTransfer.effectAllowed = "move"; } });
+    document.querySelector("#blocks").addEventListener("dragover", event => { const card = event.target.closest("[data-node-id]"); if (card && card.dataset.nodeId !== state.draggedNodeId) { event.preventDefault(); card.classList.add("drag-over"); } });
+    document.querySelector("#blocks").addEventListener("dragleave", event => { event.target.closest("[data-node-id]")?.classList.remove("drag-over"); });
+    document.querySelector("#blocks").addEventListener("drop", event => { const card = event.target.closest("[data-node-id]"); if (!card) return; event.preventDefault(); card.classList.remove("drag-over"); const sourceId = state.draggedNodeId; const parentId = card.dataset.nodeId; const block = mindmapBlock(); if (!canMoveNode(block, sourceId, parentId)) { setStatus("已拒绝非法移动：根节点、循环关系或自身父级不可用。", "error"); state.draggedNodeId = null; return; } edit(() => moveNode(block, sourceId, parentId)); setStatus("节点已移动，树形布局已按新层级自动计算。", "saved"); state.draggedNodeId = null; });
+    document.querySelector("#blocks").addEventListener("dragend", () => { state.draggedNodeId = null; document.querySelectorAll(".drag-over").forEach(el => el.classList.remove("drag-over")); });
+
+    document.querySelector("#undo").addEventListener("click", () => { const target = page(); if (!target.undo.length) return; target.redo.push(snapshot(target)); applySnapshot(target, target.undo.pop()); scheduleSave(target); render(); });
+    document.querySelector("#redo").addEventListener("click", () => { const target = page(); if (!target.redo.length) return; target.undo.push(snapshot(target)); applySnapshot(target, target.redo.pop()); scheduleSave(target); render(); });
+    document.querySelector("#add-block").addEventListener("click", () => addBlock(document.querySelector("#new-block-type").value));
+    document.querySelector("#page-search").addEventListener("input", event => searchPages(event.target.value));
+    document.querySelector("#fail-next-save").addEventListener("click", () => { state.failNextSave = true; setStatus("已注入一次性失败；下一次内容变更会真实进入未保存错误态。", "saving"); });
+    document.querySelector("#retry-save").addEventListener("click", () => saveNow(page()));
+    document.querySelector("#close-page").addEventListener("click", () => setStatus("页面已安全关闭；本逻辑原型保留当前画布用于继续验证。"));
+    document.querySelector("#simulate-restart").addEventListener("click", () => { window.clearTimeout(state.saveTimer); const result = loadPersisted(); state.temporaryOpenIds.clear(); render(); if (result === true) setStatus("模拟重启完成：块结构、折叠状态、图片引用和思维导图均从本地 fixture 恢复。"); else if (result === false) setStatus("没有既有快照，已创建初始本地 fixture。"); });
+    document.querySelector("#toggle-image-reference").addEventListener("click", () => edit(target => { const index = target.blocks.findIndex(block => block.type === "image"); if (index >= 0) target.blocks.splice(index, 1); else target.blocks.push({id:uid("i"), type:"image", src:IMAGE_SRC, alt:"合成示例：三次阅读的页数", assetId:"sha256-v4-real-page"}); state.assetCleaned = assetReferenceCount() === 0; }));
+    document.querySelector("#auto-layout").addEventListener("click", () => { const block = mindmapBlock(); document.querySelector("#mindmap-state").textContent = block ? `自动布局完成：${nodeOptions(block.nodes).length} 个节点，使用持久层级与兄弟顺序，不保存自由坐标。` : "当前页面没有思维导图块。"; setStatus("思维导图自动布局已重新计算。", "saved"); });
+    document.querySelector("#blocks").addEventListener("click", event => { if (event.target.id === "move-node") { const block = mindmapBlock(); const parentId = document.querySelector("#new-parent").value; if (!canMoveNode(block, block.selectedId, parentId)) { setStatus("已拒绝非法移动：根节点、循环关系或自身父级不可用。", "error"); return; } edit(() => moveNode(block, block.selectedId, parentId)); setStatus("节点层级已调整并自动布局。", "saved"); } });
+
+    const restored = loadPersisted();
+    render();
+    if (restored === true) setStatus("已从浏览器本地 fixture 恢复页面结构。可用“模拟重启恢复”重复验证。");
+    else if (restored === false) setStatus("已创建确定性本地 fixture；等待编辑。", "saved");
+  </script>
+</body>
+</html>

@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>V2 双阅读模式与原文锚点验证</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+      color: #1f2925;
+      background: #ece9e1;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-width: 320px; }
+    button, select { font: inherit; }
+    button, select {
+      border: 1px solid #a9b0aa;
+      border-radius: 8px;
+      background: #fff;
+      color: inherit;
+    }
+    button { padding: 9px 12px; cursor: pointer; }
+    button:hover { border-color: #2f6d5d; }
+    button:focus-visible, select:focus-visible, #reader:focus-visible, #note-detail:focus-visible {
+      outline: 3px solid #a55b0b;
+      outline-offset: 2px;
+    }
+    button[aria-pressed="true"] { color: #fff; border-color: #286150; background: #286150; }
+    button:disabled { cursor: not-allowed; opacity: .45; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      align-items: end;
+      padding: 22px 28px;
+      border-bottom: 1px solid #d3d0c7;
+      background: #f7f5f0;
+    }
+    h1 { margin: 0 0 6px; font: 700 27px/1.25 Georgia, "Noto Serif SC", serif; }
+    header p { max-width: 760px; margin: 0; color: #5b6661; line-height: 1.55; }
+    .prototype-label { flex: none; color: #6a6257; font-size: 13px; }
+    .workspace {
+      display: grid;
+      grid-template-columns: 292px minmax(420px, 1fr) 292px;
+      gap: 16px;
+      max-width: 1500px;
+      min-height: calc(100vh - 105px);
+      margin: 0 auto;
+      padding: 16px;
+    }
+    .panel {
+      border: 1px solid #d5d1c7;
+      border-radius: 12px;
+      background: #fbfaf7;
+      box-shadow: 0 8px 24px rgba(50, 47, 41, .05);
+    }
+    aside { padding: 18px; }
+    h2 { margin: 0 0 14px; font-size: 17px; }
+    h3 { margin: 20px 0 10px; font-size: 14px; }
+    .control-group { display: grid; gap: 9px; }
+    .mode-group { grid-template-columns: 1fr 1fr; }
+    label { display: grid; gap: 5px; color: #4f5a55; font-size: 13px; }
+    select { width: 100%; padding: 8px 10px; }
+    .fact-list { margin: 0; display: grid; grid-template-columns: 96px 1fr; gap: 7px 10px; font-size: 13px; }
+    .fact-list dt { color: #6b746f; }
+    .fact-list dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+    .reader-shell {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      min-height: 620px;
+      height: calc(100vh - 137px);
+      overflow: hidden;
+    }
+    .reader-toolbar {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      padding: 12px 16px;
+      border-bottom: 1px solid #dedad1;
+    }
+    .reader-toolbar strong { font-size: 14px; }
+    .pager { display: flex; align-items: center; gap: 8px; }
+    #page-label { min-width: 82px; text-align: center; color: #5c6661; font-size: 13px; }
+    #reader {
+      overflow: auto;
+      padding: var(--reader-margin, 56px);
+      background: var(--reader-background, #fffefa);
+      color: var(--reader-color, #222824);
+      font-family: var(--reader-font, "Segoe UI", "Microsoft YaHei", sans-serif);
+      font-size: var(--reader-size, 20px);
+      line-height: var(--reader-leading, 1.7);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      scrollbar-gutter: stable;
+    }
+    #reader.paginated { overflow: hidden; }
+    #reader-content { max-width: 830px; margin: 0 auto; }
+    .chapter-title { display: block; margin-bottom: 24px; font: 700 1.35em/1.35 Georgia, "Noto Serif SC", serif; }
+    .selection { background: #cfe5ff; }
+    .marker-highlight { background: #f4dc74; }
+    .marker-wave { text-decoration: underline wavy #277260 2px; text-underline-offset: 4px; }
+    .marker-straight { text-decoration: underline solid #6555a5 2px; text-underline-offset: 4px; }
+    .note-dashed { border-bottom: 2px dashed #b53a31; }
+    .reader-footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 16px;
+      border-top: 1px solid #dedad1;
+      color: #5d6863;
+      font-size: 13px;
+    }
+    .actions { display: grid; gap: 8px; }
+    .actions button { width: 100%; text-align: left; }
+    #event {
+      min-height: 82px;
+      margin-top: 16px;
+      padding: 12px;
+      border-left: 4px solid #2f6d5d;
+      background: #eef5f1;
+      line-height: 1.55;
+      font-size: 13px;
+    }
+    #event.error { border-color: #b34b3f; background: #faeeeb; }
+    #open-existing { display: none; margin-top: 10px; }
+    #note-detail {
+      display: none;
+      margin-top: 14px;
+      padding: 12px;
+      border: 1px solid #c8d8d1;
+      border-radius: 9px;
+      background: #f3f8f5;
+      font-size: 13px;
+    }
+    .legend { display: grid; gap: 8px; color: #525d58; font-size: 13px; }
+    .legend span { width: fit-content; padding: 2px 4px; }
+    @media (max-width: 1050px) {
+      .workspace { grid-template-columns: 250px minmax(380px, 1fr); }
+      .interaction-panel { grid-column: 1 / -1; }
+    }
+    @media (max-width: 760px) {
+      header { align-items: start; flex-direction: column; }
+      .workspace { grid-template-columns: 1fr; }
+      .reader-shell { min-height: 680px; height: min(780px, calc(100vh - 32px)); }
+      #reader { padding: min(var(--reader-margin, 40px), 40px); }
+      .interaction-panel { grid-column: auto; }
+    }
+  </style>
+</head>
+<body data-mode="paginated">
+  <header>
+    <div>
+      <h1>V2：显示页会变，原文位置不变</h1>
+      <p>本逻辑原型只验证双阅读模式、动态排版、跨页选区和原文锚点。页码与滚动像素是临时状态；所有保存和“重启”只做确定性 JSON 往返，不伪装为正式持久化已经完成。</p>
+    </div>
+    <div class="prototype-label">固定 fixture · 非高保真目标</div>
+  </header>
+  <main class="workspace">
+    <aside class="panel" aria-label="阅读设置">
+      <h2>阅读与排版</h2>
+      <div class="control-group mode-group" aria-label="阅读模式">
+        <button type="button" id="mode-paginated" aria-pressed="true">分页</button>
+        <button type="button" id="mode-scrolling" aria-pressed="false">滚动</button>
+      </div>
+      <div class="control-group" style="margin-top: 16px">
+        <label>字体
+          <select id="font-family">
+            <option value="system">系统默认</option>
+            <option value="reader">内置阅读字体</option>
+          </select>
+        </label>
+        <label>字号
+          <select id="font-size">
+            <option value="18">18</option>
+            <option value="20" selected>20</option>
+            <option value="24">24</option>
+            <option value="28">28</option>
+          </select>
+        </label>
+        <label>行距
+          <select id="line-height">
+            <option value="1.5">紧凑</option>
+            <option value="1.7" selected>标准</option>
+            <option value="2">宽松</option>
+          </select>
+        </label>
+        <label>页边距
+          <select id="margin">
+            <option value="36">窄</option>
+            <option value="56" selected>标准</option>
+            <option value="80">宽</option>
+          </select>
+        </label>
+        <label>阅读主题
+          <select id="theme">
+            <option value="light">浅色</option>
+            <option value="sepia">护眼</option>
+            <option value="dark">深色</option>
+          </select>
+        </label>
+      </div>
+      <h3>稳定事实</h3>
+      <dl class="fact-list">
+        <dt>内容身份</dt><dd>fixture:v2-book</dd>
+        <dt>阅读位置</dt><dd id="stable-position"></dd>
+        <dt>位置上下文</dt><dd id="position-context"></dd>
+        <dt>锚点数量</dt><dd id="anchor-count"></dd>
+        <dt>临时排版</dt><dd id="layout-fact"></dd>
+      </dl>
+      <button type="button" id="restart" style="width:100%; margin-top: 16px">模拟关闭并重启</button>
+    </aside>
+
+    <section class="panel reader-shell" aria-label="固定规范化内容阅读器">
+      <div class="reader-toolbar">
+        <strong>稳定位置试读</strong>
+        <div class="pager" id="pager">
+          <button type="button" id="previous-page">上一页</button>
+          <span id="page-label" aria-live="polite"></span>
+          <button type="button" id="next-page">下一页</button>
+        </div>
+      </div>
+      <article id="reader" class="paginated" tabindex="0" aria-label="书籍正文">
+        <div id="reader-content"></div>
+      </article>
+      <div class="reader-footer">
+        <span id="chapter-label">第一章 · 动态排版</span>
+        <span id="progress-label"></span>
+      </div>
+    </section>
+
+    <aside class="panel interaction-panel" aria-label="选区与锚点验证">
+      <h2>选区与锚点</h2>
+      <div class="actions">
+        <button type="button" id="select-across">跨动态页选择 7 字</button>
+        <button type="button" id="save-anchor" disabled>保存为马克笔锚点</button>
+        <button type="button" id="try-overlap">尝试重叠已有锚点</button>
+        <button type="button" id="try-cross-chapter">尝试跨章节选择</button>
+      </div>
+      <div id="event" role="status" aria-live="polite">初始已有一条“波浪线 + 含笔记”锚点；两种提示应同时可见。</div>
+      <button type="button" id="open-existing">打开已有读书笔记 note-1</button>
+      <div id="note-detail" tabindex="-1">
+        <strong>读书笔记 note-1</strong>
+        <p id="note-quote"></p>
+        <p>视觉提示：波浪线 + 红色虚线；范围不可调整。</p>
+      </div>
+      <h3>视觉提示</h3>
+      <div class="legend">
+        <span class="marker-highlight">用户马克笔</span>
+        <span class="marker-wave note-dashed">用户波浪线 + 含笔记红色虚线</span>
+        <span class="note-dashed">仅含笔记红色虚线</span>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const chapterOne = "稳定的原文位置不依赖动态页码。阅读器可以改变字号、行距、页边距和窗口宽度，内容仍然是同一份不可变的规范化内容。分页模式左右翻动动态显示页，滚动模式上下连续浏览。两种模式共享章节、内容位置、进度、书签、标记和读书笔记。选区可以跨越动态显示页，但不能跨章节，也不能与已有原文锚点重叠。".repeat(6);
+    const chapterTwo = "第二章用于证明页边自动翻页不会越过章节边界。".repeat(8);
+    const state = {
+      mode: "paginated",
+      layout: { fontFamily: "system", fontSize: 20, lineHeight: 1.7, margin: 56, theme: "light" },
+      position: 73,
+      currentPage: 0,
+      selection: null,
+      anchors: [{ id: "note-1", start: 20, end: 32, marker: "wave", hasNote: true, quote: chapterOne.slice(20, 32) }],
+      event: "初始已有一条“波浪线 + 含笔记”锚点；两种提示应同时可见。",
+      error: false
+    };
+
+    function capacity() {
+      const width = Math.max(360, document.querySelector("#reader").clientWidth - state.layout.margin * 2);
+      const height = Math.max(360, document.querySelector("#reader").clientHeight - state.layout.margin * 2);
+      const columns = Math.max(12, Math.floor(width / (state.layout.fontSize * 1.05)));
+      const rows = Math.max(5, Math.floor(height / (state.layout.fontSize * state.layout.lineHeight)));
+      return columns * rows;
+    }
+
+    function pages() {
+      const size = capacity();
+      const result = [];
+      for (let start = 0; start < chapterOne.length; start += size) {
+        result.push({ start, end: Math.min(start + size, chapterOne.length), text: chapterOne.slice(start, start + size) });
+      }
+      return result;
+    }
+
+    function pageForPosition(position) {
+      const result = pages();
+      const index = result.findIndex((page, pageIndex) => page.start <= position && (position < page.end || pageIndex === result.length - 1));
+      return Math.max(0, index);
+    }
+
+    function cueClasses(offset) {
+      const anchor = state.anchors.find(item => item.start <= offset && offset < item.end);
+      const classes = [];
+      if (state.selection && state.selection.start <= offset && offset < state.selection.end) classes.push("selection");
+      if (anchor?.marker) classes.push(`marker-${anchor.marker}`);
+      if (anchor?.hasNote) classes.push("note-dashed");
+      return classes.join(" ");
+    }
+
+    function appendRange(container, start, end) {
+      let run = null;
+      let runClass = null;
+      for (let offset = start; offset < end; offset += 1) {
+        const className = cueClasses(offset);
+        if (className !== runClass) {
+          run = document.createElement(className ? "span" : "span");
+          if (className) run.className = className;
+          container.append(run);
+          runClass = className;
+        }
+        run.append(document.createTextNode(chapterOne[offset]));
+      }
+    }
+
+    function applyTheme() {
+      const reader = document.querySelector("#reader");
+      const themes = {
+        light: ["#fffefa", "#222824"],
+        sepia: ["#f4ecd8", "#302b23"],
+        dark: ["#202523", "#edf2ef"]
+      };
+      reader.style.setProperty("--reader-size", `${state.layout.fontSize}px`);
+      reader.style.setProperty("--reader-leading", state.layout.lineHeight);
+      reader.style.setProperty("--reader-margin", `${state.layout.margin}px`);
+      reader.style.setProperty("--reader-font", state.layout.fontFamily === "reader" ? 'Georgia, "Noto Serif SC", serif' : '"Segoe UI", "Microsoft YaHei", sans-serif');
+      reader.style.setProperty("--reader-background", themes[state.layout.theme][0]);
+      reader.style.setProperty("--reader-color", themes[state.layout.theme][1]);
+    }
+
+    function renderReader() {
+      applyTheme();
+      const reader = document.querySelector("#reader");
+      const content = document.querySelector("#reader-content");
+      content.replaceChildren();
+      const title = document.createElement("span");
+      title.className = "chapter-title";
+      title.textContent = "第一章　动态排版";
+      content.append(title);
+      const result = pages();
+      state.currentPage = state.mode === "paginated" ? Math.min(state.currentPage, result.length - 1) : pageForPosition(state.position);
+      if (state.mode === "paginated") {
+        const page = result[state.currentPage];
+        appendRange(content, page.start, page.end);
+        document.querySelector("#page-label").textContent = `${state.currentPage + 1} / ${result.length}`;
+      } else {
+        appendRange(content, 0, chapterOne.length);
+        document.querySelector("#page-label").textContent = "连续滚动";
+        requestAnimationFrame(() => {
+          const ratio = state.position / chapterOne.length;
+          reader.scrollTop = ratio * Math.max(0, reader.scrollHeight - reader.clientHeight);
+        });
+      }
+      reader.className = state.mode;
+      document.querySelector("#pager").hidden = state.mode !== "paginated";
+      document.querySelector("#previous-page").disabled = state.currentPage === 0;
+      document.querySelector("#next-page").disabled = state.currentPage >= result.length - 1;
+    }
+
+    function renderFacts() {
+      document.body.dataset.mode = state.mode;
+      document.querySelector("#mode-paginated").setAttribute("aria-pressed", String(state.mode === "paginated"));
+      document.querySelector("#mode-scrolling").setAttribute("aria-pressed", String(state.mode === "scrolling"));
+      document.querySelector("#stable-position").textContent = `chapter-1:p1:${state.position}`;
+      document.querySelector("#position-context").textContent = `${chapterOne.slice(Math.max(0, state.position - 5), state.position)}｜${chapterOne.slice(state.position, state.position + 5)}`;
+      document.querySelector("#anchor-count").textContent = String(state.anchors.length);
+      document.querySelector("#layout-fact").textContent = state.mode === "paginated" ? `动态页 ${pageForPosition(state.position) + 1} / ${pages().length}` : "滚动像素不保存";
+      document.querySelector("#progress-label").textContent = `内容进度 ${Math.round(state.position / chapterOne.length * 100)}%`;
+      document.querySelector("#event").textContent = state.event;
+      document.querySelector("#event").classList.toggle("error", state.error);
+      document.querySelector("#open-existing").style.display = state.error && state.event.includes("note-1") ? "block" : "none";
+      document.querySelector("#save-anchor").disabled = !state.selection;
+    }
+
+    function render() {
+      renderReader();
+      renderFacts();
+    }
+
+    function setEvent(message, error = false) {
+      state.event = message;
+      state.error = error;
+      document.querySelector("#note-detail").style.display = "none";
+      renderFacts();
+    }
+
+    function setMode(mode) {
+      if (state.mode === mode) return;
+      const before = state.position;
+      state.mode = mode;
+      state.currentPage = pageForPosition(state.position);
+      setEvent(`已切换到${mode === "paginated" ? "分页" : "滚动"}模式；稳定位置仍为 p1:${before}。`);
+      render();
+    }
+
+    document.querySelector("#mode-paginated").addEventListener("click", () => setMode("paginated"));
+    document.querySelector("#mode-scrolling").addEventListener("click", () => setMode("scrolling"));
+    document.querySelector("#previous-page").addEventListener("click", () => {
+      state.currentPage = Math.max(0, state.currentPage - 1);
+      state.position = pages()[state.currentPage].start;
+      setEvent(`已翻到上一动态页；阅读位置更新为 p1:${state.position}。`);
+      render();
+    });
+    document.querySelector("#next-page").addEventListener("click", () => {
+      state.currentPage = Math.min(pages().length - 1, state.currentPage + 1);
+      state.position = pages()[state.currentPage].start;
+      setEvent(`已翻到下一动态页；阅读位置更新为 p1:${state.position}。`);
+      render();
+    });
+
+    for (const [id, key, parser] of [
+      ["font-family", "fontFamily", String],
+      ["font-size", "fontSize", Number],
+      ["line-height", "lineHeight", Number],
+      ["margin", "margin", Number],
+      ["theme", "theme", String]
+    ]) {
+      document.querySelector(`#${id}`).addEventListener("change", event => {
+        const before = state.position;
+        state.layout[key] = parser(event.target.value);
+        state.currentPage = pageForPosition(state.position);
+        setEvent(state.mode === "paginated"
+          ? `排版已更新，动态页数变为 ${pages().length}；稳定位置仍为 p1:${before}。`
+          : `排版已更新；稳定位置仍为 p1:${before}，滚动像素不保存。`);
+        render();
+      });
+    }
+
+    document.querySelector("#select-across").addEventListener("click", () => {
+      const result = pages();
+      const pageIndex = Math.min(pageForPosition(state.position), result.length - 2);
+      const boundary = result[pageIndex].end;
+      state.selection = { start: boundary - 3, end: boundary + 4 };
+      state.currentPage = pageIndex + 1;
+      state.position = state.selection.end;
+      setEvent(`选区跨动态页 ${pageIndex + 1}→${pageIndex + 2}，页边已自动翻页；精确选中 7 个 Unicode code point。`);
+      render();
+      document.querySelector("#reader").focus();
+    });
+
+    document.querySelector("#save-anchor").addEventListener("click", () => {
+      if (!state.selection) return;
+      state.anchors.push({
+        id: `note-${state.anchors.length + 1}`,
+        ...state.selection,
+        marker: "highlight",
+        hasNote: false,
+        quote: chapterOne.slice(state.selection.start, state.selection.end)
+      });
+      state.selection = null;
+      setEvent("跨页选区已保存为马克笔锚点；范围固定，重新排版后仍按原文位置重绘。", false);
+      render();
+    });
+
+    document.querySelector("#try-overlap").addEventListener("click", () => {
+      setEvent("拒绝：选区与已有锚点重叠，请打开已有读书笔记 note-1。", true);
+    });
+    document.querySelector("#try-cross-chapter").addEventListener("click", () => {
+      setEvent("拒绝：原文锚点不能跨章节；页边自动翻页停在本章末尾。", true);
+    });
+    document.querySelector("#open-existing").addEventListener("click", () => {
+      const existing = state.anchors[0];
+      document.querySelector("#note-quote").textContent = `“${existing.quote}”`;
+      const detail = document.querySelector("#note-detail");
+      detail.style.display = "block";
+      detail.focus();
+    });
+    document.querySelector("#restart").addEventListener("click", () => {
+      const payload = JSON.parse(JSON.stringify({
+        mode: state.mode,
+        layout: state.layout,
+        position: state.position,
+        anchors: state.anchors
+      }));
+      state.mode = payload.mode;
+      state.layout = payload.layout;
+      state.position = payload.position;
+      state.anchors = payload.anchors;
+      state.currentPage = pageForPosition(state.position);
+      state.selection = null;
+      setEvent(`JSON 往返并恢复完成；未保存动态页码或滚动像素，稳定位置仍为 p1:${state.position}。`);
+      render();
+    });
+    window.addEventListener("resize", () => {
+      state.currentPage = pageForPosition(state.position);
+      render();
+    });
+
+    window.__v2 = {
+      getState: () => JSON.parse(JSON.stringify(state)),
+      getPageCount: () => pages().length,
+      getSerializableState: () => ({ mode: state.mode, layout: { ...state.layout }, position: state.position, anchors: JSON.parse(JSON.stringify(state.anchors)) })
+    };
+    render();
+  </script>
+</body>
+</html>

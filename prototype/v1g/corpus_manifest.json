@@ -1,0 +1,78 @@
+[
+  {
+    "name": "gutenberg-jack-ballington-noimages.pdf",
+    "title": "Jack Ballington, Forester",
+    "source_page": "https://www.gutenberg.org/ebooks/45652",
+    "download_url": "https://www.gutenberg.org/cache/epub/45652/pg45652.pdf",
+    "sha256": "1C295E91CF55170730ECBFEC9DFCB90A4A39100DD573751C5E09D9A2868F6C66",
+    "pages": 178,
+    "rights": "Project Gutenberg public-domain ebook; official generated PDF without embedded images",
+    "expected": "accepted",
+    "blank_pages": [170],
+    "representative_pages": [1, 2, 5, 89, 170, 178]
+  },
+  {
+    "name": "gutenberg-tarnished-silver-noimages.pdf",
+    "title": "Tarnished Silver",
+    "source_page": "https://www.gutenberg.org/ebooks/43318",
+    "download_url": "https://www.gutenberg.org/cache/epub/43318/pg43318.pdf",
+    "sha256": "6500212EDF0E904F28DB8387BC1108B3B4BBDA4BE89CAA8C61FE5DDD3AD7D1B6",
+    "pages": 110,
+    "rights": "Project Gutenberg public-domain ebook; official generated PDF without embedded images",
+    "expected": "accepted",
+    "blank_pages": [102],
+    "representative_pages": [1, 4, 55, 102, 110]
+  },
+  {
+    "name": "gutenberg-euclid-divisions.pdf",
+    "title": "Euclid's Book on Divisions of Figures",
+    "source_page": "https://www.gutenberg.org/ebooks/38640",
+    "download_url": "https://www.gutenberg.org/files/38640/38640-pdf.pdf",
+    "sha256": "D6F0DFC468A5D59A83A6BDB3C5F8975A8F7B42AA4FAC8EBC8EAF488889C255DB",
+    "pages": 111,
+    "rights": "Project Gutenberg public-domain ebook; official PDF",
+    "expected": "rejected",
+    "first_complex_page": 4,
+    "reason_code": "nonlinear_vector_graphic",
+    "representative_pages": [4, 29, 49, 56, 60, 87]
+  },
+  {
+    "name": "gutenberg-berkeley-vol1.pdf",
+    "title": "The Works of George Berkeley, Volume 1",
+    "source_page": "https://www.gutenberg.org/files/39746/39746-pdf.pdf",
+    "download_url": "https://www.gutenberg.org/files/39746/39746-pdf.pdf",
+    "sha256": "52EBE07BAAF11FA3E555FB2D9011AE0217E3E8587797B31861390755C06E1493",
+    "pages": 662,
+    "rights": "Project Gutenberg public-domain ebook; official PDF",
+    "expected": "rejected",
+    "first_complex_page": 6,
+    "reason_code": "embedded_image",
+    "representative_pages": [6, 84, 94, 168, 220, 642]
+  },
+  {
+    "name": "nasa-discovery-program.pdf",
+    "title": "NASA's Discovery Program",
+    "source_page": "https://www.nasa.gov/history/nasas-discovery-program-book/",
+    "download_url": "https://www.nasa.gov/wp-content/uploads/2024/01/discovery-program-ebook.pdf",
+    "sha256": "8580473E12AC3A3561D5BAC9380502AF8FBD3BAFEC4047B58A3740015BF40B00",
+    "pages": 446,
+    "rights": "NASA official ebook; local validation copy only, not redistributed in the repository",
+    "expected": "rejected",
+    "first_complex_page": 1,
+    "reason_code": "embedded_image",
+    "representative_pages": [1, 5, 14, 43, 159, 446]
+  },
+  {
+    "name": "un-delegates-handbook-zh.pdf",
+    "title": "代表手册：联合国大会第七十二届会议",
+    "source_page": "https://static.un.org/zh/ga/72/pdf/delegates_handbook_72nd_session_zh.pdf",
+    "download_url": "https://static.un.org/zh/ga/72/pdf/delegates_handbook_72nd_session_zh.pdf",
+    "sha256": "270857B076F7965204249660A4B4B0D610942AB97749F3FD9914BEB871FC4CC3",
+    "pages": 90,
+    "rights": "United Nations official Chinese handbook; local validation copy only, not redistributed in the repository",
+    "expected": "rejected",
+    "first_complex_page": 1,
+    "reason_code": "embedded_image",
+    "representative_pages": [1, 7, 28, 29, 42, 90]
+  }
+]

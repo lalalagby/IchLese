@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>V1-F 稳定内容位置逻辑原型</title>
+  <style>
+    :root { color-scheme: light; font-family: "Microsoft YaHei UI", sans-serif; color: #17201d; background: #f4f1e9; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(1040px, calc(100% - 40px)); margin: 40px auto 64px; }
+    h1, h2 { font-family: Georgia, "Noto Serif SC", serif; }
+    h1 { margin-bottom: 8px; font-size: 34px; }
+    h2 { margin: 0 0 14px; font-size: 19px; }
+    p { line-height: 1.7; }
+    .intro { max-width: 760px; color: #4f5c56; }
+    .grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 20px; margin-top: 28px; }
+    .panel { background: #fffdf8; border: 1px solid #d8d3c7; border-radius: 16px; padding: 22px; }
+    .state { display: grid; grid-template-columns: 140px 1fr; gap: 10px 16px; margin: 0; }
+    dt { color: #68736e; }
+    dd { margin: 0; font-family: Consolas, monospace; overflow-wrap: anywhere; }
+    .event { margin-top: 18px; padding: 12px 14px; border-left: 4px solid #2f7668; background: #edf5f1; line-height: 1.6; }
+    .event.error { border-left-color: #a3483d; background: #fbefec; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    button { min-height: 42px; border: 1px solid #9da9a3; border-radius: 10px; background: #fff; color: #17201d; padding: 8px 13px; font: inherit; cursor: pointer; }
+    button:hover { border-color: #2f7668; }
+    button:focus-visible { outline: 3px solid #e3a93b; outline-offset: 2px; }
+    button.primary { background: #2f7668; color: white; border-color: #2f7668; }
+    .walkthrough { margin-top: 20px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tabs button[aria-selected="true"] { background: #17201d; color: white; border-color: #17201d; }
+    .scenario { min-height: 180px; padding-top: 8px; }
+    .scenario p { margin-top: 0; color: #4f5c56; }
+    .step { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+    .step span { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: #e8e3d8; }
+    .step.done span { background: #2f7668; color: #fff; }
+    .sample { margin-top: 20px; padding: 16px; background: #f8f5ed; border-radius: 12px; line-height: 1.9; }
+    .sample mark { background: #f6d889; }
+    @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } .state { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>稳定内容位置，是否能脱离“第几页”？</h1>
+  <p class="intro">这个 V1-F 逻辑原型只回答一个问题：当分页、滚动、字号和重启改变视觉位置时，阅读位置与原文锚点能否仍指向同一份已确认的规范化内容；跨章节或源内容变化时是否明确失败。</p>
+
+  <div class="grid">
+    <section class="panel" aria-labelledby="state-title">
+      <h2 id="state-title">当前完整状态</h2>
+      <dl class="state" id="state"></dl>
+      <div class="event" id="event" role="status" aria-live="polite"></div>
+      <div class="sample" id="sample"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="actions-title">
+      <h2 id="actions-title">自由操作</h2>
+      <div class="actions">
+        <button class="primary" data-action="set-position">定位到“😀”之后</button>
+        <button data-action="reflow">放大字号并重新分页</button>
+        <button data-action="toggle-mode">切换分页 / 滚动</button>
+        <button data-action="restart">模拟保存并重启</button>
+        <button data-action="anchor">创建同章原文锚点</button>
+        <button data-action="cross-chapter">尝试跨章节锚点</button>
+        <button data-action="changed-source">模拟源内容变化</button>
+        <button data-action="reset">重置</button>
+      </div>
+
+      <div class="walkthrough">
+        <h2>引导场景</h2>
+        <div class="tabs" role="tablist" aria-label="验证场景">
+          <button role="tab" aria-selected="true" data-tab="reflow">排版变化</button>
+          <button role="tab" aria-selected="false" data-tab="restart">重启恢复</button>
+          <button role="tab" aria-selected="false" data-tab="illegal">非法边界</button>
+        </div>
+        <div class="scenario" id="scenario"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+const StablePositionModel = (() => {
+  const contentId = "sha256:0867d629379c228e1868489b6b64c94d3f14ac65a4f57b062aad91a530d947c3";
+  const units = [
+    { id: "u0", section: "front", text: "稳定内容位置" },
+    { id: "u1", section: "chapter-1", text: "第一章" },
+    { id: "u2", section: "chapter-1", text: "甲乙😀丙" },
+    { id: "u3", section: "chapter-1", text: "要点一" },
+    { id: "u4", section: "chapter-1", text: "要点二" },
+    { id: "u5", section: "chapter-2", text: "第二章" },
+    { id: "u6", section: "chapter-2", text: "结束" },
+  ];
+
+  function initial() {
+    return {
+      contentId,
+      units,
+      layout: { mode: "分页", fontSize: 16, visualPage: 3 },
+      position: { unitId: "u2", offset: 0 },
+      anchor: null,
+      event: "初始位置在“甲乙😀丙”开头；没有使用动态页码作为身份。",
+      error: false,
+    };
+  }
+
+  function reduce(state, action) {
+    const next = structuredClone(state);
+    next.error = false;
+    if (action === "set-position") {
+      next.position = { unitId: "u2", offset: 3 };
+      next.event = "位置已保存为内容单元 u2 的 Unicode 偏移 3，即“😀”之后。";
+    } else if (action === "reflow") {
+      next.layout.fontSize = 22;
+      next.layout.visualPage = 5;
+      next.event = "动态显示页从 3 变为 5，但内容位置仍是 u2:3。";
+    } else if (action === "toggle-mode") {
+      next.layout.mode = next.layout.mode === "分页" ? "滚动" : "分页";
+      next.event = `已切换到${next.layout.mode}模式；内容位置没有变化。`;
+    } else if (action === "restart") {
+      return { ...JSON.parse(JSON.stringify(next)), event: "状态完成 JSON 往返并恢复；内容身份、位置与锚点保持一致。" };
+    } else if (action === "anchor") {
+      next.anchor = { section: "chapter-1", start: "u2:1", end: "u4:2", quote: "乙😀丙\n要点一\n要点" };
+      next.event = "已创建同一章节内的跨内容单元锚点。";
+    } else if (action === "cross-chapter") {
+      next.event = "拒绝：原文锚点不能跨章节。";
+      next.error = true;
+    } else if (action === "changed-source") {
+      next.contentId = "sha256:changed-content";
+      next.event = "拒绝旧位置：它不属于变化后的规范化内容流。已确认内容不会在升级时静默重建。";
+      next.error = true;
+    } else if (action === "reset") {
+      return initial();
+    }
+    return next;
+  }
+  return { initial, reduce };
+})();
+
+const scenarios = {
+  reflow: { description: "先保存准确位置，再改变字号与阅读模式；观察视觉页变化而内容位置不变。", actions: ["set-position", "reflow", "toggle-mode"] },
+  restart: { description: "创建一个原文锚点，再模拟关闭与重启；观察锚点是否仍可解析。", actions: ["anchor", "restart"] },
+  illegal: { description: "尝试跨一级章节，再模拟源内容变化；两者都必须显式失败。", actions: ["cross-chapter", "changed-source"] },
+};
+
+let state = StablePositionModel.initial();
+let activeScenario = "reflow";
+let completedSteps = 0;
+
+function render() {
+  const unit = state.units.find(item => item.id === state.position.unitId);
+  const codePoints = Array.from(unit.text);
+  const textBefore = codePoints.slice(0, state.position.offset).join("");
+  const textAfter = codePoints.slice(state.position.offset).join("");
+  document.querySelector("#state").innerHTML = `
+    <dt>内容身份</dt><dd>${state.contentId}</dd>
+    <dt>阅读模式</dt><dd>${state.layout.mode}</dd>
+    <dt>字号 / 视觉页</dt><dd>${state.layout.fontSize}px / 第 ${state.layout.visualPage} 页（临时）</dd>
+    <dt>稳定位置</dt><dd>${state.position.unitId}:${state.position.offset}</dd>
+    <dt>位置前后文</dt><dd>${textBefore}｜${textAfter}</dd>
+    <dt>原文锚点</dt><dd>${state.anchor ? state.anchor.quote.replaceAll("\n", " ↵ ") : "无"}</dd>`;
+  const event = document.querySelector("#event");
+  event.textContent = state.event;
+  event.className = `event${state.error ? " error" : ""}`;
+  document.querySelector("#sample").innerHTML = `第一章<br><mark>${textBefore}</mark>${textAfter}<br>要点一<br>要点二`;
+
+  const scenario = scenarios[activeScenario];
+  document.querySelector("#scenario").innerHTML = `<p>${scenario.description}</p>` + scenario.actions.map((action, index) => `
+    <div class="step ${index < completedSteps ? "done" : ""}">
+      <span>${index + 1}</span><button data-step="${index}" data-action="${action}" ${index > completedSteps ? "disabled" : ""}>${document.querySelector(`[data-action="${action}"]`).textContent}</button>
+    </div>`).join("");
+}
+
+document.addEventListener("click", event => {
+  const tab = event.target.closest("[data-tab]");
+  if (tab) {
+    activeScenario = tab.dataset.tab;
+    completedSteps = 0;
+    state = StablePositionModel.initial();
+    document.querySelectorAll("[role=tab]").forEach(item => item.setAttribute("aria-selected", String(item === tab)));
+    render();
+    return;
+  }
+  const button = event.target.closest("[data-action]");
+  if (!button) return;
+  state = StablePositionModel.reduce(state, button.dataset.action);
+  if (button.hasAttribute("data-step") && Number(button.dataset.step) === completedSteps) completedSteps += 1;
+  render();
+});
+
+render();
+</script>
+</body>
+</html>

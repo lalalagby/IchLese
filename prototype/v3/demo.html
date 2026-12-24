@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>V3 读书笔记右栏闭环验证</title>
+  <style>
+    :root { color-scheme: light; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; color: #1e2824; background: #ebe9e3; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-width: 320px; }
+    button, input, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 3px solid #a55b0b; outline-offset: 2px; }
+    header { display: flex; justify-content: space-between; align-items: end; gap: 20px; padding: 20px 26px; border-bottom: 1px solid #d4d0c7; background: #f8f6f1; }
+    h1 { margin: 0 0 6px; font: 700 26px/1.25 Georgia, "Noto Serif SC", serif; }
+    header p { max-width: 790px; margin: 0; color: #59635e; line-height: 1.55; }
+    #active-tab { flex: none; color: #5e6964; font-size: 13px; }
+    .workspace { display: grid; grid-template-columns: minmax(520px, 1fr) 390px; gap: 14px; max-width: 1440px; min-height: calc(100vh - 102px); margin: 0 auto; padding: 14px; }
+    .panel { border: 1px solid #d4d0c7; border-radius: 12px; background: #fbfaf7; box-shadow: 0 8px 24px rgba(47, 44, 38, .05); }
+    .reader { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: calc(100vh - 130px); min-height: 640px; overflow: hidden; }
+    .reader-head, .reader-foot { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 12px 18px; }
+    .reader-head { border-bottom: 1px solid #ddd9d0; }
+    .reader-foot { border-top: 1px solid #ddd9d0; color: #626c67; font-size: 13px; }
+    #reading-position { font-variant-numeric: tabular-nums; }
+    .book { overflow: auto; padding: 46px clamp(32px, 7vw, 96px); background: #fffefa; }
+    .book h2 { margin: 0 0 28px; font: 700 29px/1.35 Georgia, "Noto Serif SC", serif; }
+    .book p { max-width: 760px; margin: 0 auto 22px; font: 19px/1.9 Georgia, "Noto Serif SC", serif; }
+    .excerpt { display: inline; margin: 0; padding: 2px 3px; border: 0; border-radius: 3px; background: transparent; color: inherit; text-align: left; }
+    .excerpt:hover { background: #edf4f1; }
+    .marker-highlight { background: #f2d969; }
+    .marker-wave { text-decoration: underline wavy #216c58 2px; text-underline-offset: 4px; }
+    .marker-straight { text-decoration: underline solid #6656a4 2px; text-underline-offset: 4px; }
+    .note-dashed { border-bottom: 2px dashed #b43731; }
+    .selected { background: #cde4ff; }
+    #selection-toolbar { display: flex; flex-wrap: wrap; gap: 7px; padding: 12px 18px; border-top: 1px solid #c8d7d0; background: #eef5f1; }
+    #selection-toolbar strong { display: flex; align-items: center; margin-right: 4px; font-size: 13px; }
+    #selection-toolbar button, .secondary-button, .danger-button, .tab-button, .filter-button, .page-button, .action-button { border: 1px solid #aab2ad; border-radius: 8px; padding: 8px 11px; background: #fff; color: inherit; }
+    #selection-toolbar button:hover, .secondary-button:hover, .tab-button:hover, .filter-button:hover, .page-button:hover, .action-button:hover { border-color: #2a6857; }
+    .rightbar { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: calc(100vh - 130px); min-height: 640px; overflow: hidden; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px; border-bottom: 1px solid #ddd9d0; }
+    .tab-button[aria-selected="true"], .filter-button[aria-pressed="true"] { border-color: #286452; background: #286452; color: #fff; }
+    #right-content { overflow: auto; padding: 16px; }
+    .empty { padding: 38px 16px; color: #626d67; text-align: center; line-height: 1.65; }
+    .current-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .current-title h2 { margin: 0; font-size: 18px; }
+    .location { color: #69736e; font-size: 12px; }
+    details { border: 1px solid #d8d4ca; border-radius: 9px; background: #fff; }
+    summary { padding: 10px 12px; cursor: pointer; font-weight: 600; }
+    .quote { margin: 0; padding: 0 12px 12px; line-height: 1.65; }
+    .section { padding: 16px 0; border-bottom: 1px solid #e0ddd5; }
+    .section h3 { margin: 0 0 9px; font-size: 14px; }
+    .section p { margin: 0 0 10px; line-height: 1.6; }
+    .button-row { display: flex; flex-wrap: wrap; gap: 7px; }
+    .page-card { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: center; margin-top: 8px; padding: 10px; border: 1px solid #d5ddd8; border-radius: 9px; background: #f4f8f6; }
+    .page-card button:first-child { border: 0; background: transparent; color: #175e81; text-align: left; padding: 0; }
+    .danger-button { border-color: #cfaaa5; color: #8e3028; }
+    .confirm { margin-top: 8px; padding: 10px; border-left: 4px solid #b24238; background: #faece9; line-height: 1.5; font-size: 13px; }
+    .overview-tools { display: grid; gap: 10px; margin-bottom: 12px; }
+    #overview-search { width: 100%; border: 1px solid #aab2ad; border-radius: 8px; padding: 9px 11px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 6px; }
+    .filter-button { padding: 7px 9px; font-size: 12px; }
+    #overview-list { display: grid; gap: 9px; }
+    .overview-item { border: 1px solid #d7d4cb; border-radius: 9px; background: #fff; overflow: hidden; }
+    .overview-main { display: block; width: 100%; border: 0; padding: 12px; background: transparent; color: inherit; text-align: left; }
+    .overview-main:hover { background: #f3f7f5; }
+    .overview-primary { display: block; margin: 5px 0; font-weight: 600; line-height: 1.45; }
+    .overview-quote { display: block; padding-left: 9px; border-left: 3px solid #c7cec9; color: #59645f; line-height: 1.45; }
+    .overview-pages { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 10px; }
+    .overview-pages button { border: 0; padding: 0; background: transparent; color: #176388; text-decoration: underline; }
+    #status { min-height: 54px; padding: 10px 14px; border-top: 1px solid #ddd9d0; background: #eff5f2; color: #314a40; line-height: 1.45; font-size: 13px; }
+    #status.error { background: #faece9; color: #7f2d27; }
+    dialog { width: min(520px, calc(100vw - 32px)); border: 1px solid #bfc7c2; border-radius: 12px; padding: 0; color: inherit; background: #fffefa; box-shadow: 0 20px 70px rgba(23, 31, 27, .28); }
+    dialog::backdrop { background: rgba(24, 31, 28, .55); }
+    .dialog-head { padding: 16px 18px; border-bottom: 1px solid #ddd9d0; }
+    .dialog-head h2 { margin: 0 0 4px; font-size: 19px; }
+    .dialog-head p { margin: 0; color: #606b66; font-size: 13px; }
+    .dialog-body { padding: 16px 18px; }
+    textarea { width: 100%; min-height: 150px; resize: vertical; border: 1px solid #9fa9a3; border-radius: 8px; padding: 10px; line-height: 1.55; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid #ddd9d0; }
+    #page-options { display: grid; gap: 8px; }
+    @media (max-width: 900px) {
+      .workspace { grid-template-columns: 1fr; }
+      .reader, .rightbar { height: 720px; }
+    }
+    @media (max-width: 620px) {
+      header { align-items: start; flex-direction: column; }
+      .workspace { padding: 8px; }
+      .reader, .rightbar { height: 700px; min-height: 0; }
+      .book { padding: 30px 20px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>V3：从原文到页面，再回到原文</h1>
+      <p>本逻辑原型验证选区工具栏、显式保存的写想法弹窗、“当前 / 总览”右栏、页面关联与上下文回跳。数据是确定性 fixtures，不代表正式存储或页面编辑器已经完成。</p>
+    </div>
+    <div id="active-tab">活动标签：书籍 · 主动阅读</div>
+  </header>
+  <main class="workspace">
+    <section class="panel reader" aria-label="书籍阅读区">
+      <div class="reader-head"><strong>主动阅读</strong><span id="reading-position">第一章 · 10%</span></div>
+      <article class="book" id="book" tabindex="0">
+        <h2>第一章　理解与记忆</h2>
+        <p>阅读时应当<button class="excerpt" data-note-id="note-mark" type="button"></button>，让注意力留给真正需要加工的部分。</p>
+        <p>很多时候，<button class="excerpt" data-note-id="note-thought" type="button"></button>，被动重复只制造熟悉感。</p>
+        <p>稳定改变还需要承认：<button class="excerpt" data-note-id="note-page" type="button"></button>，因此设计环境比依赖意志更可靠。</p>
+        <p>练习的意义在于<button class="excerpt" data-note-id="note-both" type="button"></button>，而不是证明自己看过答案。</p>
+        <p>下一步可以<button class="excerpt" id="selection-candidate" type="button">复习应当从问题开始</button>，点击这段文字建立临时选区。</p>
+      </article>
+      <div id="selection-toolbar" role="toolbar" aria-label="选区工具栏" hidden>
+        <strong>已选择 10 字</strong>
+        <button type="button" data-selection-action="copy">复制</button>
+        <button type="button" data-selection-action="highlight">马克笔</button>
+        <button type="button" data-selection-action="wave">波浪线</button>
+        <button type="button" data-selection-action="straight">直线</button>
+        <button type="button" data-selection-action="write">写想法</button>
+      </div>
+    </section>
+
+    <aside class="panel rightbar" aria-label="书籍右栏笔记">
+      <div class="tabs" role="tablist" aria-label="笔记层级">
+        <button class="tab-button" id="current-tab" role="tab" aria-controls="right-content" aria-selected="true" type="button">当前</button>
+        <button class="tab-button" id="overview-tab" role="tab" aria-controls="right-content" aria-selected="false" type="button">总览</button>
+      </div>
+      <div id="right-content" tabindex="-1"></div>
+      <div id="status" role="status" aria-live="polite">已载入四种固定状态；点击原文标记打开对应读书笔记。</div>
+    </aside>
+  </main>
+
+  <dialog id="thought-dialog" aria-labelledby="thought-title">
+    <div class="dialog-head"><h2 id="thought-title">写想法</h2><p>多行纯文本；Ctrl+Enter 保存。关闭或取消不会保存。</p></div>
+    <div class="dialog-body"><textarea id="thought-input" aria-label="简短想法"></textarea></div>
+    <div class="dialog-actions"><button class="secondary-button" id="thought-cancel" type="button">取消</button><button class="action-button" id="thought-save" type="button">保存想法</button></div>
+  </dialog>
+
+  <dialog id="link-dialog" aria-labelledby="link-title">
+    <div class="dialog-head"><h2 id="link-title">关联已有页面</h2><p>页面保持独立；关联只增加来源关系。</p></div>
+    <div class="dialog-body" id="page-options"></div>
+    <div class="dialog-actions"><button class="secondary-button" id="link-cancel" type="button">取消</button></div>
+  </dialog>
+
+  <script>
+    const quotes = {
+      "note-mark": "只保留必要的信息",
+      "note-thought": "理解来自主动加工",
+      "note-page": "环境会提示既有习惯",
+      "note-both": "检索本身会强化记忆"
+    };
+    const notes = [
+      { id: "note-mark", quote: quotes["note-mark"], progress: 0.1, marker: { style: "highlight", color: "yellow" }, thought: null, pageIds: [] },
+      { id: "note-thought", quote: quotes["note-thought"], progress: 0.2, marker: null, thought: "这解释了为什么重述比抄写更有效。", pageIds: [] },
+      { id: "note-page", quote: quotes["note-page"], progress: 0.3, marker: null, thought: null, pageIds: ["page-a"] },
+      { id: "note-both", quote: quotes["note-both"], progress: 0.4, marker: { style: "wave", color: "green" }, thought: "把复习设计成问题。", pageIds: ["page-b"] }
+    ];
+    const pages = [
+      { id: "page-a", title: "注意力与环境线索", sources: ["note-page"], body: "页面独立正文" },
+      { id: "page-b", title: "复习问题", sources: ["note-both"], body: "" },
+      { id: "page-c", title: "刻意练习清单", sources: [], body: "" }
+    ];
+    const state = {
+      activeNoteId: "note-both",
+      rightMode: "current",
+      query: "",
+      filter: "all",
+      selection: null,
+      readingPosition: 0.4,
+      activeTab: "book",
+      confirmDelete: false,
+      thoughtTarget: null,
+      status: "已载入四种固定状态；点击原文标记打开对应读书笔记。",
+      error: false
+    };
+
+    const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+    const findNote = id => notes.find(note => note.id === id);
+    const findPage = id => pages.find(page => page.id === id);
+    const noteKind = note => note.thought || note.pageIds.length ? "with_note" : "annotation_only";
+    const cueClass = note => [note.marker ? `marker-${note.marker.style}` : "", noteKind(note) === "with_note" ? "note-dashed" : ""].filter(Boolean).join(" ");
+    const pageTitles = note => note.pageIds.map(id => findPage(id)?.title).filter(Boolean);
+
+    function setStatus(message, error = false) { state.status = message; state.error = error; renderStatus(); }
+    function renderStatus() { const el = document.querySelector("#status"); el.textContent = state.status; el.classList.toggle("error", state.error); }
+    function updateHeader() { document.querySelector("#active-tab").textContent = state.activeTab === "book" ? "活动标签：书籍 · 主动阅读" : `活动标签：页面 · ${findPage(state.activeTab)?.title || "未知"}`; }
+
+    function renderReader() {
+      document.querySelectorAll("[data-note-id]").forEach(button => {
+        const note = findNote(button.dataset.noteId);
+        if (!note) { button.textContent = "已删除的读书笔记"; button.disabled = true; return; }
+        button.disabled = false;
+        button.textContent = note.quote;
+        button.className = `excerpt ${cueClass(note)}`;
+        button.setAttribute("aria-label", `${note.quote}；打开当前读书笔记`);
+      });
+      const candidate = document.querySelector("#selection-candidate");
+      const created = findNote("note-new");
+      candidate.textContent = "复习应当从问题开始";
+      candidate.className = `excerpt ${created ? cueClass(created) : state.selection ? "selected" : ""}`;
+      candidate.setAttribute("aria-label", created ? "复习应当从问题开始；打开当前读书笔记" : "复习应当从问题开始；建立临时选区");
+      document.querySelector("#selection-toolbar").hidden = !state.selection;
+      document.querySelector("#reading-position").textContent = `第一章 · ${Math.round(state.readingPosition * 100)}%`;
+    }
+
+    function currentHtml() {
+      const note = findNote(state.activeNoteId);
+      if (!note) return '<div class="empty">点击原文标记，或从“总览”选择一条读书笔记。</div>';
+      const linked = note.pageIds.map(id => findPage(id)).filter(Boolean).map(page => `
+        <div class="page-card"><button type="button" data-open-page="${page.id}">${escapeHtml(page.title)}</button><button class="secondary-button" type="button" data-unlink-page="${page.id}">解除关联</button></div>`).join("") || '<p>尚未关联笔记页面。</p>';
+      const markerButton = note.marker ? '<button class="secondary-button" id="remove-marker" type="button">删除划线</button>' : '';
+      const confirm = state.confirmDelete ? '<div class="confirm">删除读书笔记会移除原文标记、想法和页面关联，但不会删除笔记页面。<div class="button-row" style="margin-top:8px"><button class="danger-button" id="confirm-delete" type="button">确认删除读书笔记</button><button class="secondary-button" id="cancel-delete" type="button">取消</button></div></div>' : '';
+      return `
+        <div class="current-title"><h2>当前</h2><span class="location">第一章 · ${Math.round(note.progress * 100)}%</span></div>
+        <details open><summary>完整原文</summary><p class="quote">${escapeHtml(note.quote)}</p></details>
+        <section class="section"><h3>简短想法</h3><p>${note.thought ? escapeHtml(note.thought).replaceAll("\n", "<br>") : "尚未写想法。"}</p><button class="action-button" id="edit-thought" type="button">${note.thought ? "编辑想法" : "写想法"}</button></section>
+        <section class="section"><h3>关联页面</h3>${linked}</section>
+        <section class="section"><h3>发展为页面</h3><div class="button-row"><button class="action-button" id="create-page" type="button">新建页面</button><button class="secondary-button" id="link-page" type="button">关联已有页面</button></div></section>
+        <section class="section"><h3>标记与删除</h3><div class="button-row">${markerButton}<button class="danger-button" id="delete-note" type="button">删除读书笔记</button></div>${confirm}</section>`;
+    }
+
+    function counts() { return { all: notes.length, annotation_only: notes.filter(note => noteKind(note) === "annotation_only").length, with_note: notes.filter(note => noteKind(note) === "with_note").length }; }
+    function overviewItems() {
+      const query = state.query.trim().toLocaleLowerCase();
+      return [...notes].sort((a,b) => a.progress - b.progress).filter(note => {
+        if (state.filter !== "all" && noteKind(note) !== state.filter) return false;
+        const haystack = [note.quote, note.thought || "", ...pageTitles(note)].join(" ").toLocaleLowerCase();
+        return !query || haystack.includes(query);
+      });
+    }
+    function overviewHtml() {
+      const count = counts();
+      const items = overviewItems().map(note => {
+        const titles = pageTitles(note);
+        const primary = note.thought || titles.join("；") || note.quote;
+        const quote = noteKind(note) === "with_note" ? `<span class="overview-quote">${escapeHtml(note.quote)}</span>` : "";
+        const pageLinks = titles.length ? `<div class="overview-pages">${note.pageIds.map((id,index) => `<button type="button" data-open-page="${id}">${escapeHtml(titles[index])}</button>`).join("")}</div>` : "";
+        return `<article class="overview-item"><button class="overview-main" type="button" data-overview-note="${note.id}"><span class="location">第一章 · ${Math.round(note.progress * 100)}%</span><span class="overview-primary">${escapeHtml(primary)}</span>${quote}</button>${pageLinks}</article>`;
+      }).join("") || '<div class="empty">没有匹配的读书笔记。</div>';
+      return `<div class="overview-tools"><input id="overview-search" type="search" value="${escapeHtml(state.query)}" aria-label="搜索读书笔记" placeholder="搜索原文、想法或页面"><div class="filters" aria-label="总览筛选"><button class="filter-button" type="button" data-filter="all" aria-pressed="${state.filter === "all"}">全部（${count.all}）</button><button class="filter-button" type="button" data-filter="annotation_only" aria-pressed="${state.filter === "annotation_only"}">仅标注（${count.annotation_only}）</button><button class="filter-button" type="button" data-filter="with_note" aria-pressed="${state.filter === "with_note"}">含笔记（${count.with_note}）</button></div></div><div id="overview-list">${items}</div>`;
+    }
+
+    function bindCurrent() {
+      const note = findNote(state.activeNoteId);
+      if (!note) return;
+      document.querySelector("#edit-thought")?.addEventListener("click", () => openThought(note));
+      document.querySelector("#remove-marker")?.addEventListener("click", () => {
+        const becomesEmpty = !note.thought && !note.pageIds.length;
+        note.marker = null;
+        if (becomesEmpty) removeNote(note.id);
+        setStatus(becomesEmpty
+          ? "最后一个标记已移除；空读书笔记没有被保留。"
+          : "“删除划线”只移除了用户标记；想法、红色虚线和页面关联未被删除。", false);
+        renderAll();
+      });
+      document.querySelector("#create-page")?.addEventListener("click", () => {
+        const id = `page-new-${pages.length + 1}`;
+        const page = { id, title: `新建页面 ${pages.length - 2}`, sources: [note.id], body: "" };
+        pages.push(page); note.pageIds.push(id); openPage(id); setStatus("已创建独立空页面并建立来源关联；没有复制原文或简短想法。", false); renderAll();
+      });
+      document.querySelector("#link-page")?.addEventListener("click", () => openLinkDialog(note));
+      document.querySelector("#delete-note")?.addEventListener("click", () => { state.confirmDelete = true; renderRight(); document.querySelector("#confirm-delete")?.focus(); });
+      document.querySelector("#confirm-delete")?.addEventListener("click", () => { removeNote(note.id); setStatus("读书笔记已删除；关联的笔记页面仍然保留。", false); renderAll(); });
+      document.querySelector("#cancel-delete")?.addEventListener("click", () => { state.confirmDelete = false; renderRight(); document.querySelector("#delete-note")?.focus(); });
+      document.querySelectorAll("[data-open-page]").forEach(button => button.addEventListener("click", () => { openPage(button.dataset.openPage); renderAll(); }));
+      document.querySelectorAll("[data-unlink-page]").forEach(button => button.addEventListener("click", () => {
+        const page = findPage(button.dataset.unlinkPage); note.pageIds = note.pageIds.filter(id => id !== page.id); page.sources = page.sources.filter(id => id !== note.id);
+        if (!note.marker && !note.thought && !note.pageIds.length) removeNote(note.id);
+        setStatus(`已解除与“${page.title}”的关联；页面没有被删除。`, false); renderAll();
+      }));
+    }
+
+    function bindOverview() {
+      const search = document.querySelector("#overview-search");
+      search?.addEventListener("input", event => { state.query = event.target.value; renderRight(); const next = document.querySelector("#overview-search"); next.focus(); next.setSelectionRange(next.value.length, next.value.length); });
+      document.querySelectorAll("[data-filter]").forEach(button => button.addEventListener("click", () => { state.filter = button.dataset.filter; renderRight(); }));
+      document.querySelectorAll("[data-overview-note]").forEach(button => button.addEventListener("click", () => {
+        const note = findNote(button.dataset.overviewNote); state.activeNoteId = note.id; state.readingPosition = note.progress; state.rightMode = "current"; state.activeTab = "book"; state.confirmDelete = false;
+        setStatus(`已回到原文并切换“当前”；搜索“${state.query || "（空）"}”与筛选保持。`, false); renderAll(); document.querySelector("#book").focus();
+      }));
+      document.querySelectorAll("[data-open-page]").forEach(button => button.addEventListener("click", () => { openPage(button.dataset.openPage); renderAll(); }));
+    }
+
+    function renderRight() {
+      document.querySelector("#current-tab").setAttribute("aria-selected", String(state.rightMode === "current"));
+      document.querySelector("#overview-tab").setAttribute("aria-selected", String(state.rightMode === "overview"));
+      document.querySelector("#right-content").innerHTML = state.rightMode === "current" ? currentHtml() : overviewHtml();
+      state.rightMode === "current" ? bindCurrent() : bindOverview();
+    }
+    function renderAll() { renderReader(); renderRight(); renderStatus(); updateHeader(); }
+
+    function removeNote(noteId) {
+      const index = notes.findIndex(note => note.id === noteId); if (index < 0) return;
+      pages.forEach(page => { page.sources = page.sources.filter(id => id !== noteId); });
+      notes.splice(index, 1); state.activeNoteId = null; state.confirmDelete = false;
+    }
+    function openPage(pageId) { state.activeTab = pageId; const page = findPage(pageId); setStatus(`已在应用内标签打开页面“${page.title}”；右栏搜索与筛选上下文未清空。`, false); }
+    function openThought(note) {
+      state.thoughtTarget = note?.id || "pending"; const dialog = document.querySelector("#thought-dialog"); const input = document.querySelector("#thought-input"); input.value = note?.thought || "";
+      document.querySelector("#thought-title").textContent = note?.thought ? "编辑想法" : "写想法"; dialog.showModal(); input.focus();
+    }
+    function saveThought() {
+      const value = document.querySelector("#thought-input").value.replaceAll("\r\n", "\n"); let note = state.thoughtTarget === "pending" ? null : findNote(state.thoughtTarget);
+      if (!note && value.trim()) { note = { id: "note-new", quote: state.selection.quote, progress: 0.5, marker: null, thought: value, pageIds: [] }; notes.push(note); state.activeNoteId = note.id; }
+      else if (note) { note.thought = value.trim() ? value : null; if (!note.marker && !note.thought && !note.pageIds.length) removeNote(note.id); }
+      if (note) state.readingPosition = note.progress;
+      document.querySelector("#thought-dialog").close(); state.selection = null; state.rightMode = "current"; state.thoughtTarget = null;
+      setStatus(value.trim() ? "简短想法已显式保存；原文现在显示红色虚线提示。" : "空想法未保存；若没有其他内容，空读书笔记已移除。", false); renderAll(); document.querySelector("#right-content").focus();
+    }
+    function openLinkDialog(note) {
+      const available = pages.filter(page => !note.pageIds.includes(page.id)); const options = document.querySelector("#page-options");
+      options.innerHTML = available.length ? available.map(page => `<button class="page-button" type="button" data-link-option="${page.id}">${escapeHtml(page.title)} · 来源 ${page.sources.length}</button>`).join("") : "没有可关联的其他页面。";
+      options.querySelectorAll("[data-link-option]").forEach(button => button.addEventListener("click", () => { const page = findPage(button.dataset.linkOption); note.pageIds.push(page.id); if (!page.sources.includes(note.id)) page.sources.push(note.id); document.querySelector("#link-dialog").close(); setStatus(`已关联“${page.title}”；页面现有 ${page.sources.length} 个来源。`, false); renderAll(); }));
+      document.querySelector("#link-dialog").showModal(); options.querySelector("button")?.focus();
+    }
+
+    document.querySelectorAll("[data-note-id]").forEach(button => button.addEventListener("click", () => { const note = findNote(button.dataset.noteId); if (!note) return; state.activeNoteId = note.id; state.readingPosition = note.progress; state.rightMode = "current"; state.selection = null; state.confirmDelete = false; setStatus("已从原文打开同一条读书笔记。", false); renderAll(); document.querySelector("#right-content").focus(); }));
+    document.querySelector("#selection-candidate").addEventListener("click", () => {
+      const existing = findNote("note-new");
+      if (existing) {
+        state.activeNoteId = existing.id; state.readingPosition = existing.progress; state.rightMode = "current"; state.selection = null; state.confirmDelete = false;
+        setStatus("已从原文打开同一条读书笔记。", false); renderAll(); document.querySelector("#right-content").focus(); return;
+      }
+      state.selection = { quote: "复习应当从问题开始", progress: 0.5 }; setStatus("临时选区可调整；尚未创建或保存读书笔记。", false); renderAll(); document.querySelector('[data-selection-action="write"]').focus();
+    });
+    document.querySelectorAll("[data-selection-action]").forEach(button => button.addEventListener("click", async () => {
+      const action = button.dataset.selectionAction; if (!state.selection) return;
+      if (action === "copy") {
+        try { await navigator.clipboard.writeText(state.selection.quote); setStatus("已复制选区；没有创建读书笔记。", false); }
+        catch { setStatus("浏览器未授予剪贴板权限；选区未复制，也没有创建读书笔记。", true); }
+        return;
+      }
+      if (action === "write") { openThought(null); return; }
+      const marker = { style: action, color: {highlight:"yellow",wave:"green",straight:"violet"}[action] };
+      const note = { id: "note-new", quote: state.selection.quote, progress: state.selection.progress, marker, thought: null, pageIds: [] }; notes.push(note); state.activeNoteId = note.id; state.readingPosition = note.progress; state.selection = null; state.rightMode = "current"; setStatus("已创建仅标注读书笔记；选择其他样式会替换当前标记。", false); renderAll();
+    }));
+    document.querySelector("#current-tab").addEventListener("click", () => { state.rightMode = "current"; renderRight(); });
+    document.querySelector("#overview-tab").addEventListener("click", () => { state.rightMode = "overview"; renderRight(); document.querySelector("#overview-search")?.focus(); });
+    document.querySelectorAll('[role="tab"]').forEach(tab => tab.addEventListener("keydown", event => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      const target = tab.id === "current-tab" ? document.querySelector("#overview-tab") : document.querySelector("#current-tab");
+      target.click();
+      target.focus();
+    }));
+    document.querySelector("#thought-save").addEventListener("click", saveThought);
+    document.querySelector("#thought-cancel").addEventListener("click", () => { document.querySelector("#thought-dialog").close(); state.thoughtTarget = null; setStatus("已取消；未保存文本没有进入读书笔记。", false); });
+    document.querySelector("#thought-dialog").addEventListener("cancel", () => { state.thoughtTarget = null; setStatus("已取消；未保存文本没有进入读书笔记。", false); });
+    document.querySelector("#thought-input").addEventListener("keydown", event => { if (event.ctrlKey && event.key === "Enter") { event.preventDefault(); saveThought(); } });
+    document.querySelector("#link-cancel").addEventListener("click", () => document.querySelector("#link-dialog").close());
+
+    window.__v3 = { getState: () => JSON.parse(JSON.stringify(state)), getNotes: () => JSON.parse(JSON.stringify(notes)), getPages: () => JSON.parse(JSON.stringify(pages)), noteKind, overviewItems };
+    renderAll();
+  </script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+import {test,expect} from 'vitest';
+import {randomUUID} from 'node:crypto';
+import {PagePrefix} from '../renderer/page-prefix.js';
+import {notesFixture} from './notes-fixture.js';
+import type {PageSummary} from '../shared/pages.js';
+const settle=async(list:PagePrefix<PageSummary>)=>{for(let i=0;i<100&&list.busy;i++)await new Promise(r=>setTimeout(r,1));expect(list.busy).toBe(false);};
+function fixture(){const f=notesFixture();for(let i=0;i<46;i++)f.store.createPage(f.store.read().revision,randomUUID(),{kind:'free'});const session=randomUUID();const read=async(cursor:any)=>{try{const r=f.store.listPages({titleQuery:'',excludeLinkedNoteId:null},cursor,session);return {ok:true as const,value:{...r,workspace:{...r.workspace,kind:'ready' as const,session,directory:f.root,startupLocationSaved:true}}};}catch(e){return {ok:false as const,code:(e as Error).message};}};return {...f,read};}
+test('real 15+15 keeps authorized prefix capacity through saves, and literal query scopes restart at15',async()=>{
+ const f=fixture(),list=new PagePrefix(f.read,p=>p.pageId,()=>{},()=>{});list.start();await settle(list);expect(list.data!.items).toHaveLength(15);list.more();await settle(list);list.more();await settle(list);expect(list.capacity).toBe(45);expect(list.data!.items).toHaveLength(45);
+ f.store.createPage(f.store.read().revision,randomUUID(),{kind:'free'});list.invalidate(f.store.read().revision);await settle(list);expect(list.capacity).toBe(45);expect(list.data!.items).toHaveLength(45);expect(new Set(list.data!.items.map(p=>p.pageId)).size).toBe(45);list.dispose();f.store.close();
+});
+test('continuous real saves exhaust shared two-start refresh budget; notifications cannot silently restart it',async()=>{
+ const f=fixture();let firstReads=0,flood=false;let list:PagePrefix<PageSummary>;const read=async(cursor:any)=>{if(!cursor)firstReads++;const result=await f.read(cursor);if(flood){f.store.createPage(f.store.read().revision,randomUUID(),{kind:'free'});list.invalidate(f.store.read().revision);}return result;};list=new PagePrefix(read,p=>p.pageId,()=>{},()=>{});list.start();await settle(list);const old=list.data;firstReads=0;f.store.createPage(f.store.read().revision,randomUUID(),{kind:'free'});flood=true;list.invalidate(f.store.read().revision);await settle(list);expect(firstReads).toBe(2);expect(list.waiting).toBe(true);expect(list.data).toBe(old);f.store.createPage(f.store.read().revision,randomUUID(),{kind:'free'});list.invalidate(f.store.read().revision);await settle(list);expect(firstReads).toBe(2);flood=false;list.retry();await settle(list);expect(list.waiting).toBe(false);expect(list.data!.total).toBe(50);list.dispose();f.store.close();
+});
+test('stale append rebuilds one consistent prefix without granting a second append batch',async()=>{
+ const f=fixture(),list=new PagePrefix(f.read,p=>p.pageId,()=>{},()=>{});list.start();await settle(list);f.store.createPage(f.store.read().revision,randomUUID(),{kind:'free'});list.more();await settle(list);expect(list.waiting).toBe(false);expect(list.capacity).toBe(30);expect(list.data!.items).toHaveLength(30);expect(list.data!.total).toBe(47);list.dispose();f.store.close();
+});
+
+test('collapse/reopen retains loaded capacity and an exhausted retry budget without a hidden read',async()=>{
+ const f=fixture();let calls=0,flood=false;let list:PagePrefix<PageSummary>;const read=async(c:any)=>{calls++;const result=await f.read(c);if(flood){f.store.createPage(f.store.read().revision,randomUUID(),{kind:'free'});list.invalidate(f.store.read().revision);}return result;};list=new PagePrefix(read,p=>p.pageId,()=>{},()=>{});list.start();await settle(list);list.more();await settle(list);list.more();await settle(list);expect(list.capacity).toBe(45);list.enable(false);const before=calls;f.store.createPage(f.store.read().revision,randomUUID(),{kind:'free'});list.invalidate(f.store.read().revision);await settle(list);expect(calls).toBe(before);list.enable(true);await settle(list);expect(list.data!.items).toHaveLength(45);expect(list.capacity).toBe(45);
+ flood=true;f.store.createPage(f.store.read().revision,randomUUID(),{kind:'free'});list.invalidate(f.store.read().revision);await settle(list);expect(list.waiting).toBe(true);const exhausted=calls;list.enable(false);list.enable(true);await settle(list);expect(calls).toBe(exhausted);expect(list.waiting).toBe(true);flood=false;list.retry();await settle(list);expect(list.waiting).toBe(false);list.dispose();f.store.close();
+});
