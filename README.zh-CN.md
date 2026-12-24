@@ -1,5 +1,7 @@
 # IchLese
 
+Windows x64 · 简体中文界面 · [Apache-2.0](LICENSE) · [隐私说明](PRIVACY.md#简体中文)
+
 **把想法写在原文旁边。再读到这条笔记时，直接回到当时的段落。**
 
 [English](README.md) · [使用指南](docs/user-guide.md) · [开发指南](docs/development.md) · [更新记录](CHANGELOG.md)
@@ -15,11 +17,31 @@ IchLese 是一款面向 Windows 的本地阅读与笔记应用。书籍、批注
 - **随手记录**　选中原文做标记或写下想法，在阅读区旁查看笔记，也能从笔记返回原文。
 - **整理知识**　把多条笔记关联到可编辑的独立页面，通过全局搜索找回内容。
 
+## 一次阅读如何留下线索
+
+在书库打开《候鸟的时刻表》，选中一段观察记录并写下想法。在「笔记」中选择「查看原文」回到段落。按 Ctrl+K 输入「候鸟」可以找回这本书。
+
+<details>
+<summary>查看书库、笔记总览和搜索截图</summary>
+
+![书库中的演示书](docs/images/library.png)
+![同一本书的两条阅读笔记](docs/images/notes.png)
+![通过书名查找候鸟的时刻表](docs/images/search.png)
+
+</details>
+
+| 文件 | 阅读方式与限制 |
+| --- | --- |
+| EPUB、DOCX | 通过导入预览后重新排版，原文件的分页可能变化。 |
+| PDF | 支持的文字版式可重新排版，部分插图 PDF 保留原页。请先核对预览，复杂版式可能被拒绝。 |
+
 ## 在 Windows 上运行
 
-项目处于开发阶段，目前提供源码，尚未发布官方安装包。请使用 Git 获取仓库，准备 Windows x64、Python 3.14、Node.js 24 和 npm 11。在仓库根目录打开 PowerShell，执行以下命令。
+项目处于开发阶段，目前提供源码，尚未发布官方安装包。请准备 Git、Windows x64、Python 3.14、Node.js 24 和 npm 11。在 PowerShell 中执行以下命令。已有源码时请从仓库根目录跳过前两行。
 
 ```powershell
+git clone https://github.com/lalalagby/IchLese.git
+cd IchLese
 py -3.14 -m venv il_env
 .\il_env\Scripts\python.exe -m pip install -r app/converter/requirements.txt
 npm.cmd ci --prefix app

@@ -2,6 +2,8 @@
 
 Please start with the [development guide](docs/development.md). Bug reports, reproducible import cases, documentation and focused patches are welcome.
 
+Please follow the [community guidelines](CODE_OF_CONDUCT.md). For usage questions, start with the [user guide](docs/user-guide.md). For a new issue, choose a [report template](https://github.com/lalalagby/IchLese/issues/new/choose).
+
 ## Report a problem
 
 Search [existing issues](https://github.com/lalalagby/IchLese/issues). Include your Windows version, the commit or application version, the steps, the expected result and the actual result. For layout bugs, add window size, display scale and reading mode.

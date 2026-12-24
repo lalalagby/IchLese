@@ -1,5 +1,7 @@
 # IchLese
 
+Windows x64 · Simplified Chinese UI · [Apache-2.0](LICENSE) · [Privacy](PRIVACY.md)
+
 **Read a book, take notes beside the text, and return to the exact passage later.**
 
 [简体中文](README.zh-CN.md) · [User guide](docs/user-guide.md) · [Development](docs/development.md) · [Changelog](CHANGELOG.md)
@@ -15,11 +17,31 @@ IchLese is a local-first desktop reader for Windows. Your books, annotations and
 - **Annotate** a passage with a highlight or a thought. Keep the book open beside your notes and follow a note back to its source.
 - **Connect** notes to editable pages and search across your library.
 
+## Follow a note back to the book
+
+In this example, a reader records a thought about migrating birds. In **笔记** (Notes), choose **查看原文** to return to the passage. Press Ctrl+K and enter part of the title, such as **候鸟**, to find the book again.
+
+<details>
+<summary>See the library, notes and title search in the Windows app</summary>
+
+![A sample book in the library](docs/images/library.png)
+![Two notes linked to the same book](docs/images/notes.png)
+![Title search for the sample book](docs/images/search.png)
+
+</details>
+
+| Format | What to expect |
+| --- | --- |
+| EPUB, DOCX | Accepted books reflow. Page breaks may differ from the original. |
+| PDF | Supported text layouts reflow. Some illustrated PDFs retain original pages. Check the preview. Complex layouts may be rejected. |
+
 ## Try it on Windows
 
-This is a development build distributed as source. There is currently no official installer. Start with a Git checkout, Windows x64, Python 3.14, Node.js 24 and npm 11. In PowerShell at the repository root, run the following commands.
+This is a development build distributed as source. There is currently no official installer. Start with a Git checkout, Windows x64, Python 3.14, Node.js 24 and npm 11. In PowerShell, run the commands below. If already at the repository root, skip the first two lines.
 
 ```powershell
+git clone https://github.com/lalalagby/IchLese.git
+cd IchLese
 py -3.14 -m venv il_env
 .\il_env\Scripts\python.exe -m pip install -r app/converter/requirements.txt
 npm.cmd ci --prefix app
