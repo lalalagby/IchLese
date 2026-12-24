@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 from docx import Document
 from docx.oxml import OxmlElement
@@ -25,10 +25,12 @@ FIXED_TIME = datetime(2026, 8, 29, tzinfo=timezone.utc)
 def _normalize_package(path: Path) -> None:
     with ZipFile(path) as source:
         entries = [(info.filename, source.read(info.filename)) for info in source.infolist()]
-    with ZipFile(path, "w", compression=ZIP_DEFLATED, compresslevel=9) as target:
+    # Keep the indexed bytes independent of the platform and the DEFLATE encoder.
+    with ZipFile(path, "w") as target:
         for name, data in sorted(entries):
             info = ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
-            info.compress_type = ZIP_DEFLATED
+            info.create_system = 0
+            info.compress_type = ZIP_STORED
             info.external_attr = 0o600 << 16
             target.writestr(info, data)
 

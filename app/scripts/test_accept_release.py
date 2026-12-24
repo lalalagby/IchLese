@@ -12,7 +12,7 @@ import accept_release as release
 class RotationTests(unittest.TestCase):
     def test_failed_acceptance_preserves_five_and_retry_retires_only_oldest(self):
         with tempfile.TemporaryDirectory() as folder:
-            app = Path(folder) / "app"
+            app = Path(folder).resolve(strict=True) / "app"
             art = app / "artifacts"
             records = art / "releases"
             records.mkdir(parents=True)
